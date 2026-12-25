@@ -10,8 +10,10 @@
 #   pwsh tools/qa/Qa.ps1 coldstart -Count 10      # launch -> "battle ready" log (E1-10, target 8 s)
 #   pwsh tools/qa/Qa.ps1 scenarios                # E9-11: v1 save migration, ad failure path, portrait/safe-area shot
 #   pwsh tools/qa/Qa.ps1 firstsession             # E9-20: fresh install, scripted novice taps, check at 5 minutes
+#   pwsh tools/qa/Qa.ps1 consent                  # D-188: fresh install, nothing collected before the consent screen is answered
+# Every command answers the consent screen of a fresh install by itself (agree to all; taps for 1080 x 1920).
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('smoke', 'forcekill', 'idle', 'coldstart', 'scenarios', 'firstsession')][string]$Cmd,
+    [Parameter(Mandatory = $true)][ValidateSet('smoke', 'forcekill', 'idle', 'coldstart', 'scenarios', 'firstsession', 'consent')][string]$Cmd,
     [int]$Count = 10,
     [int]$Minutes = 30,
     [string]$Serial = 'emulator-5554',
@@ -107,15 +109,36 @@ function Unity-Errors {
     return @($log | Select-String -Pattern 'Exception|Fatal signal|FATAL' | Where-Object { $_ -notmatch 'TranslateDllNotFoundException' })
 }
 
+# D-188: "agree to all", then "agree and start".
+function Answer-Consent {
+    Start-Sleep 1
+    Tap 584 1659
+    Start-Sleep -Milliseconds 600
+    Tap 724 1782
+}
+
+# True once the running app has logged the text.
+function Wait-Log([string]$text, [int]$timeoutSec) {
+    for ($k = 0; $k -lt $timeoutSec * 2; $k++) {
+        Start-Sleep -Milliseconds 500
+        $appPid = Adb shell pidof $pkg
+        if ($appPid -and (Adb logcat -d --pid=$($appPid.Trim()) -s Unity:I | Select-String $text)) { return $true }
+    }
+    return $false
+}
+
 # Launch and wait for the "battle ready" marker (CombatSession) instead of a fixed delay: a first launch after an
 # install or a data wipe takes 30+ s on this emulator. Falls back after 120 s.
 function Wait-Ready([int]$timeoutSec = 120) {
     $appPid = $null
+    $answered = $false
     for ($k = 0; $k -lt $timeoutSec * 2; $k++) {
         Start-Sleep -Milliseconds 500
         if (-not $appPid) { $appPid = (Adb shell pidof $pkg) ; if ($appPid) { $appPid = $appPid.Trim() } ; continue }
         # Only this process's log: a marker left by the previous run must not count.
-        if (Adb logcat -d --pid=$appPid -s Unity:I | Select-String 'battle ready') { return $true }
+        $log = Adb logcat -d --pid=$appPid -s Unity:I
+        if (-not $answered -and ($log | Select-String 'consent screen')) { Answer-Consent; $answered = $true }
+        if ($log | Select-String 'battle ready') { return $true }
     }
     return $false
 }
@@ -253,6 +276,33 @@ switch ($Cmd) {
         $ok = [int]$s.highestStage -ge 5 -and $upg -ge 3 -and [int]$s.totalPullCount -ge 1
         "firstsession result: highest stage {0} (>= 5), upgrades {1} (>= 3), pulls {2} (>= 1) -> {3}" -f $s.highestStage, $upg, $s.totalPullCount, ($(if ($ok) { 'PASS' } else { 'FAIL' }))
         Stop-App
+    }
+
+    'consent' {
+        Adb root | Out-Null; Start-Sleep 2
+        Stop-App
+        Adb shell pm clear $pkg | Out-Null
+        Adb logcat -c
+        Launch
+        $asked = Wait-Log 'consent screen' 120
+        Shot 'consent-1-first.png'
+        # Nothing is ticked yet: the start button is grey, and no account or save may exist.
+        Tap 724 1782; Start-Sleep 3
+        $files = (Adb shell "ls /data/data/$pkg/shared_prefs" 2>$null) -join ' '
+        $quiet = -not (Wait-Log 'battle ready' 1) -and $files -notmatch 'firebase\.auth' -and -not (Read-Save)
+        Answer-Consent
+        $ready = Wait-Log 'battle ready' 120
+        Shot 'consent-2-game.png'
+        Pause-Save
+        Stop-App
+        Adb logcat -c
+        Launch
+        $again = Wait-Log 'battle ready' 120
+        $askedAgain = Wait-Log 'consent screen' 1
+        Stop-App
+        $ok = $asked -and $quiet -and $ready -and $again -and -not $askedAgain
+        "consent: asked={0} nothing before the answer={1} starts after it={2} not asked again={3} -> {4}" -f $asked, $quiet, $ready, ($again -and -not $askedAgain), ($(if ($ok) { 'PASS' } else { 'FAIL' }))
+        "look at $OutDir/consent-1-first.png"
     }
 
     'coldstart' {

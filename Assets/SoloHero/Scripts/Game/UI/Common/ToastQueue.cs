@@ -62,6 +62,9 @@ namespace SoloHero.Game.UI.Common
                 case FailReason.NeedMaxLevel: return "toast.need_max_level";
                 case FailReason.NotEnoughMedals: return "toast.not_enough_medals";
                 case FailReason.StoreUnavailable: return "toast.store_unavailable";
+                case FailReason.ConsentMissing: return "toast.consent_missing";
+                case FailReason.AdConsentNeeded: return "toast.ad_consent";
+                case FailReason.AdPreparing: return "toast.ad_preparing";
                 default: return null;
             }
         }

@@ -4,6 +4,7 @@ using SoloHero.Game.Config;
 using SoloHero.Game.Infrastructure;
 using SoloHero.Game.Pooling;
 using SoloHero.Game.UI;
+using SoloHero.Core.Privacy;
 using SoloHero.Core.Progression;
 using SoloHero.Core.Talents;
 using SoloHero.Game.UI.Common;
@@ -14,6 +15,7 @@ using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace SoloHero.Editor
@@ -186,6 +188,7 @@ namespace SoloHero.Editor
             if (panel != null) BuildOfflinePopup(popup, (RectTransform)panel);
             else Debug.LogWarning("[UI] OfflineRewardPopup/Panel not found; offline popup skipped");
             BuildLoadingScreen(boot);
+            BuildConsentScreen(boot, config);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -273,6 +276,208 @@ namespace SoloHero.Editor
             var bootSo = new SerializedObject(boot);
             bootSo.FindProperty("_loading").objectReferenceValue = screen;
             bootSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private const string ConsentName = "ConsentScreen";
+        private const string BootEventsName = "BootEvents";
+
+        /// <summary>
+        /// D-188 consent screen (Boot scene, its own overlay canvas at order 90: over the loading screen at 60 and the
+        /// offline popup at 80, because ad buttons and the settings open it during the game too). A window with an
+        /// introduction, a scrolling list with one card per item (<see cref="ConsentTerms"/>), the "agree to all" row and
+        /// two buttons. ConsentScreen fits the window's height to its text and the screen.
+        /// </summary>
+        private static void BuildConsentScreen(BootSequence boot, BuildConfig config)
+        {
+            foreach (string stale in new[] { ConsentName, BootEventsName })
+            {
+                GameObject old = GameObject.Find(stale);
+                if (old != null) Object.DestroyImmediate(old);
+            }
+
+            // Nothing in the boot scene took taps before. The game scene brings its own event system; this one goes away
+            // with the boot scene.
+            new GameObject(BootEventsName, typeof(EventSystem), typeof(StandaloneInputModule));
+
+            var go = new GameObject(ConsentName, typeof(RectTransform));
+            go.layer = 5;
+            Canvas canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 90;
+            go.AddComponent<CanvasScaler>();
+            MatchWidth(go);
+            go.AddComponent<GraphicRaycaster>();
+            ConsentScreen screen = go.AddComponent<ConsentScreen>();
+
+            RectTransform popup = Rect("Popup", go.transform, 0f, 0f, 1f, 1f);
+            popup.gameObject.AddComponent<Image>().color = DimColor;
+            RectTransform safe = Rect("Safe", popup, 0f, 0f, 1f, 1f);
+            safe.gameObject.AddComponent<SafeAreaFitter>();
+            // 30 units below the middle: the ribbon needs 90 over the window, and 30 are kept free under it.
+            RectTransform box = Box("Box", safe, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -30f), new Vector2(1000f, 1700f));
+            UiSkin.Sliced(box.gameObject.AddComponent<Image>(), UiSkin.Window);
+            box.gameObject.AddComponent<CanvasGroup>();
+            box.gameObject.AddComponent<PopupIntro>();
+            Ribbon(box, "consent.title", 640f);
+            Text intro = InkText(TopBand("Intro", box, 78f, 92f, 44f, 44f), 29, TextAnchor.MiddleCenter, UiPalette.Ink);
+            intro.verticalOverflow = VerticalWrapMode.Overflow;
+
+            // The list: everything about each item is on the screen without a further tap.
+            RectTransform viewport = Inset("Viewport", box, 34f, 298f, 34f, 184f);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            viewport.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+            RectTransform content = Rect("Content", viewport, 0f, 1f, 1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            Column(content, new RectOffset(0, 18, 0, 4), 12f);
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var cards = new GameObject[ConsentForm.ItemCount];
+            var checkBoxes = new Image[ConsentForm.ItemCount];
+            var checkMarks = new GameObject[ConsentForm.ItemCount];
+            for (int i = 0; i < ConsentForm.ItemCount; i++)
+                cards[i] = ConsentCard(content, (ConsentItem)i, screen, out checkBoxes[i], out checkMarks[i]);
+            Button policy = MakeButton("Policy", content, 0f, 1f, 1f, 1f, "", 30, out Text policyLabel, Tone.Blue);
+            FixedHeight(policy.gameObject, 84f);
+            Localize(policyLabel, "consent.policy");
+            UnityEventTools.AddPersistentListener(policy.onClick, screen.OpenPolicy);
+
+            ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            RectTransform track = Rect("Scrollbar", viewport, 1f, 0f, 1f, 1f);
+            track.offsetMin = new Vector2(-10f, 6f);
+            track.offsetMax = new Vector2(0f, -6f);
+            UiSkin.Sliced(track.gameObject.AddComponent<Image>(), UiSkin.GaugeLight);
+            RectTransform thumb = Rect("Thumb", track, 0f, 0f, 1f, 1f);
+            Image thumbImage = thumb.gameObject.AddComponent<Image>();
+            UiSkin.Sliced(thumbImage, UiSkin.FillGold);
+            Scrollbar bar = track.gameObject.AddComponent<Scrollbar>();
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            bar.handleRect = thumb;
+            bar.targetGraphic = thumbImage;
+            bar.transition = Selectable.Transition.None;
+            scroll.verticalScrollbar = bar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+
+            RectTransform all = BottomBand("All", box, 178f, 106f, 40f, 40f);
+            UiSkin.Sliced(all.gameObject.AddComponent<Image>(), UiSkin.CardLilac);
+            Button allButton = all.gameObject.AddComponent<Button>();
+            allButton.transition = Selectable.Transition.None;
+            UnityEventTools.AddPersistentListener(allButton.onClick, screen.ToggleAll);
+            CheckBox(all, 22f, out Image allBox, out GameObject allMark);
+            Text allLabel = InkText(Inset("Label", all, 108f, 0f, 20f, 0f), 36, TextAnchor.MiddleLeft, UiPalette.InkTitle);
+            allLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            Localize(allLabel, "consent.all");
+
+            Button leave = MakeButton("Leave", box, 0f, 0f, 0.4f, 0f, "", 30, out Text leaveLabel, Tone.Gray);
+            var leaveRect = (RectTransform)leave.transform;
+            leaveRect.offsetMin = new Vector2(40f, 44f);
+            leaveRect.offsetMax = new Vector2(-8f, 164f);
+            UnityEventTools.AddPersistentListener(leave.onClick, screen.Leave);
+            Button agree = MakeButton("Agree", box, 0.4f, 0f, 1f, 0f, "", 42, out Text agreeLabel, Tone.Green);
+            var agreeRect = (RectTransform)agree.transform;
+            agreeRect.offsetMin = new Vector2(8f, 44f);
+            agreeRect.offsetMax = new Vector2(-40f, 164f);
+            UnityEventTools.AddPersistentListener(agree.onClick, screen.Agree);
+
+            var so = new SerializedObject(screen);
+            so.FindProperty("_popup").objectReferenceValue = popup.gameObject;
+            so.FindProperty("_box").objectReferenceValue = box;
+            so.FindProperty("_viewport").objectReferenceValue = viewport;
+            so.FindProperty("_content").objectReferenceValue = content;
+            so.FindProperty("_intro").objectReferenceValue = intro;
+            SetArray(so, "_cards", cards);
+            SetArray(so, "_checkBoxes", checkBoxes);
+            SetArray(so, "_checkMarks", checkMarks);
+            so.FindProperty("_onSprite").objectReferenceValue = UiSkin.PlateSprite(Tone.Green);
+            so.FindProperty("_offSprite").objectReferenceValue = UiSkin.Inset;
+            so.FindProperty("_lockedSprite").objectReferenceValue = UiSkin.PlateSprite(Tone.Gray);
+            so.FindProperty("_allRow").objectReferenceValue = all.gameObject;
+            so.FindProperty("_allBox").objectReferenceValue = allBox;
+            so.FindProperty("_allMark").objectReferenceValue = allMark;
+            so.FindProperty("_agreeButton").objectReferenceValue = agree;
+            so.FindProperty("_agreeLabel").objectReferenceValue = agreeLabel;
+            so.FindProperty("_leaveLabel").objectReferenceValue = leaveLabel;
+            so.FindProperty("_policyButton").objectReferenceValue = policy.gameObject;
+            so.FindProperty("_build").objectReferenceValue = config;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            popup.gameObject.SetActive(false);
+
+            var bootSo = new SerializedObject(boot);
+            bootSo.FindProperty("_consentScreen").objectReferenceValue = screen;
+            bootSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// One item: a header that toggles its check box, then a line per fact. The recipient and the period are larger and
+        /// blue, as the law asks for them to stand out (bold would clog this rounded font).
+        /// </summary>
+        private static GameObject ConsentCard(RectTransform content, ConsentItem item, ConsentScreen screen, out Image checkBox, out GameObject checkMark)
+        {
+            RectTransform card = Rect("Card" + item, content, 0f, 1f, 1f, 1f);
+            UiSkin.Sliced(card.gameObject.AddComponent<Image>(), UiSkin.Card);
+            Column(card, new RectOffset(20, 20, 14, 18), 6f);
+
+            RectTransform head = Rect("Head", card, 0f, 1f, 1f, 1f);
+            FixedHeight(head.gameObject, 76f);
+            head.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+            Button toggle = head.gameObject.AddComponent<Button>();
+            toggle.transition = Selectable.Transition.None;
+            UnityEventTools.AddIntPersistentListener(toggle.onClick, screen.Toggle, (int)item);
+            CheckBox(head, 0f, out checkBox, out checkMark);
+            Text title = InkText(Inset("Title", head, 84f, 0f, 0f, 0f), 35, TextAnchor.MiddleLeft, UiPalette.InkTitle);
+            title.verticalOverflow = VerticalWrapMode.Overflow;
+            Localize(title, ConsentTerms.TitleKey(item));
+
+            foreach (ConsentFact fact in ConsentTerms.FactsOf(item))
+            {
+                RectTransform row = Rect("Row", card, 0f, 1f, 1f, 1f);
+                HorizontalLayoutGroup line = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+                line.spacing = 12f;
+                line.childControlWidth = line.childControlHeight = true;
+                line.childForceExpandWidth = line.childForceExpandHeight = false;
+                int size = fact.StandsOut ? 32 : 28;
+                Text label = InkText(Rect("Label", row, 0f, 1f, 0f, 1f), size, TextAnchor.UpperLeft, fact.StandsOut ? UiPalette.InkBlue : UiPalette.InkMuted);
+                LayoutElement labelSize = label.gameObject.AddComponent<LayoutElement>();
+                labelSize.minWidth = labelSize.preferredWidth = 140f;
+                Localize(label, fact.LabelKey);
+                Text value = InkText(Rect("Value", row, 0f, 1f, 0f, 1f), size, TextAnchor.UpperLeft, fact.StandsOut ? UiPalette.InkBlue : UiPalette.Ink);
+                value.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+                Localize(value, fact.TextKey);
+            }
+
+            return card.gameObject;
+        }
+
+        /// <summary>A 64 unit check box at the left edge; ConsentScreen swaps its sprite and shows the mark.</summary>
+        private static void CheckBox(RectTransform parent, float left, out Image box, out GameObject mark)
+        {
+            RectTransform rect = Box("Check", parent, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(left, 0f), new Vector2(64f, 64f));
+            box = rect.gameObject.AddComponent<Image>();
+            UiSkin.Sliced(box, UiSkin.Inset);
+            box.raycastTarget = false;
+            Image icon = FixedIcon(rect, "check", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), 50f);
+            icon.name = "Mark";
+            mark = icon.gameObject;
+            mark.SetActive(false);
+        }
+
+        /// <summary>Stacks the children top down at their own height.</summary>
+        private static void Column(RectTransform rect, RectOffset padding, float spacing)
+        {
+            VerticalLayoutGroup column = rect.gameObject.AddComponent<VerticalLayoutGroup>();
+            column.padding = padding;
+            column.spacing = spacing;
+            column.childControlWidth = column.childControlHeight = true;
+            column.childForceExpandWidth = true;
+            column.childForceExpandHeight = false;
+        }
+
+        private static void FixedHeight(GameObject go, float height)
+        {
+            LayoutElement size = go.AddComponent<LayoutElement>();
+            size.minHeight = size.preferredHeight = height;
         }
 
         private static void BuildOfflinePopup(OfflineRewardPopup popup, RectTransform panel)
@@ -2092,9 +2297,9 @@ namespace SoloHero.Editor
 
         /// <summary>
         /// D-134 account window over the settings: account id (copy), device transfer (issue and copy a 24 h code, or
-        /// enter one), privacy options (D-135, shown only where UMP asks) and deleting all data, plus a confirm box for
-        /// taking a transfer and deleting. The presenter sits on the always-active holder; the window and the confirm
-        /// box are its children.
+        /// enter one), the consent choices (D-188), privacy options (D-135, shown only where UMP asks) and deleting all
+        /// data, plus a confirm box for taking a transfer and deleting. The presenter sits on the always-active holder;
+        /// the window and the confirm box are its children.
         /// </summary>
         private static AccountPresenter BuildAccount(Transform hud, ToastQueue toast)
         {
@@ -2160,7 +2365,13 @@ namespace SoloHero.Editor
             Localize(redeemLabel, "account.redeem");
             UnityEventTools.AddPersistentListener(redeem.onClick, presenter.RedeemCode);
 
-            RectTransform privacyBand = TopBand("PrivacyBand", box, 828f, 96f, 44f, 44f);
+            // D-188: the consent screen again, to change what was optional there.
+            RectTransform consentBand = TopBand("ConsentBand", box, 824f, 96f, 44f, 44f);
+            Button consent = MakeButton("Consent", consentBand, 0f, 0f, 1f, 1f, "", 32, out Text consentLabel, Tone.Blue);
+            Localize(consentLabel, "account.consent");
+            UnityEventTools.AddPersistentListener(consent.onClick, presenter.OpenConsent);
+
+            RectTransform privacyBand = TopBand("PrivacyBand", box, 936f, 96f, 44f, 44f);
             Button privacy = MakeButton("Privacy", privacyBand, 0f, 0f, 1f, 1f, "", 32, out Text privacyLabel, Tone.Gray);
             Localize(privacyLabel, "account.privacy");
             UnityEventTools.AddPersistentListener(privacy.onClick, presenter.ShowPrivacyOptions);

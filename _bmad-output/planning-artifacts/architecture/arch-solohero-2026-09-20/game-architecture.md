@@ -7,7 +7,7 @@ version: '1.0'
 stepsCompleted: [1, 2, 3, 4, 5, 6, 7, 8, 9]
 status: 'complete'
 engine: 'Unity 2022.3.62f3 (last Personal/Pro patch of 2022.3)'
-platform: 'Android (Google Play, AAB) — Portrait 1080×1920'
+platform: 'Android (ONE store, AAB) — Portrait 1080×1920'
 
 # Source Documents
 gdd: '_bmad-output/planning-artifacts/gdds/gdd-solohero-2026-09-20/gdd.md'
@@ -86,7 +86,7 @@ GDD가 아키텍처로 이월한 4건은 모두 닫혔다.
 
 | 항목 | 값 | 출처 |
 |---|---|---|
-| **플랫폼** | Android 단독 (Google Play, AAB). iOS는 v1.0 Out of Scope | GDD Platform-Specific, D-024 |
+| **플랫폼** | Android 단독 (원스토어, AAB — D-187). iOS는 v1.0 Out of Scope | GDD Platform-Specific, D-024, D-187 |
 | **최소 지원** | Android 7.0 (API 24) — As-Is 프로젝트 설정과 일치 | GDD Q-6, As-Is 표 |
 | **화면** | Portrait 고정 1080×1920. 픽셀 퍼펙트 기준 270×480 정수 4배, PPU 32 | GDD Art Style, D-031 |
 | **장르** | Idle/Incremental 주축 + RPG 병합 | D-002 |
@@ -206,7 +206,8 @@ GDD가 아키텍처로 이월한 4건은 모두 닫혔다.
 
 | 제약 | 내용 | 대응 |
 |---|---|---|
-| Google Play 타깃 API | 2026-08-31부터 신규 앱은 API 36(Android 16) 필수. 연장 신청 시 2026-11-01 | SoloHero는 신규 앱 → 출시 시 타깃 API 36 |
+| Google Play 타깃 API | 2026-08-31부터 신규 앱은 API 36(Android 16) 필수. 연장 신청 시 2026-11-01 | SoloHero는 신규 앱 → 출시 시 타깃 API 36. D-187로 원스토어로 옮긴 뒤에도 그대로 36을 유지한다(기기 호환 동작은 스토어와 무관) |
+| 결제 (D-187) | 원스토어 인앱결제 SDK V21(21.04.00, API V7) — 공식 Unity 플러그인 v1.3.4를 `Assets/OneStoreCorpPlugins`에 원본 그대로 둔다. 구매 후 3일 안에 소비하지 않으면 원스토어가 자동 취소 | Core `StoreSession`(상태 머신)이 `IStoreClient`만 보고, Game `OneStorePurchaseGateway`가 플러그인을 잇는다. 서명은 Core `StoreSignature`(SHA512withRSA)로 검증. 스토어를 바꿀 때 고칠 곳은 `IStoreClient` 구현과 서명 형식뿐 |
 | 16 KB 페이지 크기 | API 35+ 타깃 앱은 16 KB 정렬 필수. 2022.3.56f1+ 엔진 지원. 단, 2022.3 내장 AGP 7.4.2 / Gradle 7.5.1로 서드파티 `.so` 정렬 실패 사례 보고됨 | E1-09 실빌드 검증. AGP 8.5+ 상향이 필요하면 Gradle 8.7+ → JDK 17 → CLAUDE.md의 "JDK 11 고정" 제약 재검토 (D13) |
 
 ### Project Initialization
@@ -290,7 +291,7 @@ GDD가 아키텍처로 이월한 4건은 모두 닫혔다.
 | D10 | 물리 | **`physics`·`physics2d` 모듈 유지, 게임플레이에서 Collider/Rigidbody 사용 금지** | — | `physics2d`는 Tilemap 의존, `physics`는 DOTween 의존. 미사용 시 런타임 비용 없음. 판정은 X축 거리 비교 |
 | D11 | 풀 | **`UnityEngine.Pool.ObjectPool<T>` 내장 + 프리팹 래퍼.** 적·데미지 텍스트·VFX·AudioSource 4종, Boot 프리웜 | 2022.3 내장 | 자체 구현 이유 없음 |
 | D12 | 에셋 계약 | **투명 PNG / 32×32·24×32·64×64 / 가로 스트립 / `{entity}_{clip}_{frames}.png` / 히트 프레임 3번째.** 임포트: Point·무압축·PPU 32·밉맵 없음. Sprite Atlas 4종. Pixel Perfect Camera 270×480 | 2D Pixel Perfect (2D Feature 2.0.1) | 출처(무료팩·생성 AI·수작업) 무관 단일 임포트 경로 |
-| D13 | Android | **타깃 API 36, 에디터 62f3 고정(63f1+는 xLTS), IL2CPP ARMv7+ARM64. 결정 A — JDK 11 · AGP 7.4.2 · Gradle 7.5.1 유지** | 2022.3.62f3 | E1-09 스파이크(2026-09-21): `.so` 18개 LOAD align 0x4000, zipalign -P 16 통과, 16 KB 에뮬레이터 런타임 통과, GitHub Actions 성공. Play Console 검증은 E9-18 |
+| D13 | Android | **타깃 API 36, 에디터 62f3 고정(63f1+는 xLTS), IL2CPP ARMv7+ARM64. 결정 A — JDK 11 · AGP 7.4.2 · Gradle 7.5.1 유지** | 2022.3.62f3 | E1-09 스파이크(2026-09-21): `.so` 18개 LOAD align 0x4000, zipalign -P 16 통과, 16 KB 에뮬레이터 런타임 통과, GitHub Actions 성공. D-187(원스토어) 이후에는 Play Console 검사 대신 `Check16Kb.ps1`로만 확인 |
 | D14 | 상태 관리 | **순수 C# 상태 머신** (히어로 5상태, 스테이지 러너). Animator는 시각 재생만 | — | `StateMachineBehaviour`(3D 시절) 폐기. 상태를 테스트 가능한 코드가 소유 |
 | D15 | 오디오 | **AudioMixer BGM/SFX 2그룹 + `AudioService`**, SFX AudioSource 풀 4개, 음소거 = −80 dB | 내장 | 엔진 제공. 설정 저장 항목 `bgmMuted`·`sfxMuted`와 1:1 |
 
@@ -300,7 +301,7 @@ GDD가 아키텍처로 이월한 4건은 모두 닫혔다.
 
 **Approach:** 순수 C# 상태 머신 (D14) + 서비스 로케이터 (D6) + C# 이벤트 (D7)
 
-- **게임 흐름:** `Boot` 씬의 `BootSequence`가 순차 실행 — Firebase 초기화 → 익명 인증(실패 시 `local`) → 로드(원격 실패 시 로컬 백업) → 이관(`dataVersion < 2`) → 오프라인 계산 → `Game` 씬 로드. 어떤 단계 실패도 앱을 멈추지 않는다 (E1-04).
+- **게임 흐름:** `Boot` 씬의 `BootSequence`가 순차 실행 — 개인정보 동의(`ConsentGate`, D-188: 동의 전에는 아래 어느 단계도 시작하지 않음) → Firebase 초기화 → 익명 인증(실패 시 `local`) → 로드(원격 실패 시 로컬 백업) → 이관(`dataVersion < 2`) → 오프라인 계산 → `Game` 씬 로드. 어떤 단계 실패도 앱을 멈추지 않는다 (E1-04).
 - **런타임 상태의 소유자:** `PlayerState`(저장 DTO의 런타임 사본) 하나. 서비스는 `PlayerState`를 변경하고 이벤트를 발화한다. UI는 절대 `PlayerState`를 직접 쓰지 않는다.
 - **전투 상태:** `StageRunner`(Running / Clearing / BossIntro / BossTimer / Failed / Retreat)와 `HeroBrain`(Advance / Engage / Hit / Skill / Dead)은 `SoloHero.Core`의 순수 클래스가 소유하고, `Game` 어셈블리의 MonoBehaviour가 매 프레임 `Tick(dt)`를 호출한다. Animator 파라미터는 상태 변화 이벤트를 받아 갱신될 뿐 상태를 결정하지 않는다.
 - **동시 판정 규칙(GDD):** 히어로 사망 vs 마지막 적 사망 → 클리어 우선 / 타이머 종료 vs 보스 사망 → 보스 사망 우선. `StageRunner.Tick` 안에서 적 사망 처리를 히어로 사망 처리보다 먼저 실행하는 순서로 보장한다.
@@ -387,7 +388,7 @@ users/{uid}/v2         ← v2. 이후 모든 읽기/쓰기
 | `SoloHero.Core` 서비스 | 예상되는 실패(골드 부족, 최대 레벨, 쿨다운 중)는 **예외를 던지지 않고** `Result`로 반환한다. 예외는 프로그래밍 오류(null, 잘못된 인덱스)에만 쓴다 | `UpgradeService.TryUpgrade(lane)` → `Result.Fail(FailReason.NotEnoughGold)` |
 | 외부 경계 (Firebase·AdMob·PlayerPrefs·파일) | 호출 지점에서 try-catch. 실패는 `Log.Warn`으로 남기고 **항상 폴백 경로**로 진행한다 (원격 실패 → 로컬, 광고 실패 → 일반 수령). 재시도는 부트 방어 UI의 사용자 버튼으로만 | As-Is `SaveManager.LoadAsync` 방식 계승 |
 | UI Presenter | `Result`의 `FailReason`을 토스트 문자열 키로 매핑한다. UI는 예외를 잡지 않는다 | `NotEnoughGold` → `toast.not_enough_gold` |
-| 부트 | 단계별 실패 분기가 정식 경로다 (E1-04). 인증 실패 → `local` 모드, 로드 실패 → 로컬 백업, 로컬도 없음 → 신규 생성 + 방어 UI로 상황 설명 | `BootSequence` |
+| 부트 | 단계별 실패 분기가 정식 경로다 (E1-04). 동의 화면이 없거나 고장 → 아무것도 수집하지 않는 `local` 모드 (D-188), 인증 실패 → `local` 모드, 로드 실패 → 로컬 백업, 로컬도 없음 → 신규 생성 + 방어 UI로 상황 설명 | `BootSequence` |
 | 네이티브 콜백 | Firebase·AdMob 콜백은 스레드가 다를 수 있다. **`MainThreadDispatcher`(As-Is 계승)를 거친 뒤** 이벤트를 발화한다 | `AdService` |
 
 **에러 등급**
@@ -1243,7 +1244,7 @@ public PullResult Pull()
 | 시간 조작 방어 | `OfflineRewardService` 예시 코드 + `IClock` 주입 테스트 | ✅ |
 | Android API 36 / 16 KB | D13 스파이크 E1-09 선행 | ✅ 결정 / 결과는 실빌드 |
 | 한국어 단독 + 문자열 분리 | `Strings.Get(key)` 규약, 코드 내 영문만 | ✅ |
-| 확률 공시 (Google Play) | 확률표 = 공시표, `GachaVerifier`로 검증 | ✅ |
+| 확률 공시 (게임산업법·원스토어 검증 가이드, D-187) | 확률표 = 공시표, `GachaVerifier`로 검증 | ✅ |
 | Analytics 이벤트 (E6-15, Should) | `Infrastructure/AnalyticsService` 자리만 확보. 이벤트 집합은 스토리에서 정의 | ⚠️ Should — 의도적 최소 |
 
 ### Epic Mapping
@@ -1301,6 +1302,7 @@ public PullResult Pull()
 | ~~O4~~ | JDK 11 → 17 전환 여부 — **결정 A: JDK 11 유지** (2026-09-21, 16 KB 로컬 검사 통과) | E1-09 |
 | ~~O5~~ | Higgsfield 생성물 상업 사용권 확인 — **해당 없음.** 배포물은 자체 생성 아트 + CC0 오디오 + OFL 글꼴뿐(`Art/ASSET_LICENSES.md`, D-138) | E8-01 |
 | O6 | 2026-10-08 추가 구조 (D-133~D-138): `TrustedClock`·`ServerTimeSync`·`MonotonicTime`(시간), `GameDatabase`(DB 접근 단일 진입점, 개발 빌드 QA 에뮬레이터), `AccountService`·`AppRestart`(계정 도구), `AdConsent`(UMP), `ExceptionReporter`(예외 → 분석). 규칙은 `project-context.md` | 반영 완료 |
+| O7 | 2026-12-26 개인정보 동의 (D-188): Core `Privacy/` — `ConsentService`(기기에 남는 동의, `Changed`), `ConsentForm`(체크 칸 규칙), `ConsentGate`(부팅 첫 단계), `ConsentTerms`(화면과 방침이 같이 쓰는 문구 키). Game `ConsentScreen`(부팅 씬, 설정·광고 버튼에서도 다시 염), `ConsentStore`. `AnalyticsService`·`AdService`는 `ConsentService.Changed`를 따라 켜지고 꺼진다 | 반영 완료 |
 
 ### Validation Date
 

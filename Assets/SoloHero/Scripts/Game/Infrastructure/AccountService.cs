@@ -200,6 +200,9 @@ namespace SoloHero.Game.Infrastructure
 
             try
             {
+                // D-188: the SDK remembers its last switch outside the preferences cleared below; off, until the player
+                // agrees again on the consent screen of the restarted game.
+                FirebaseAnalytics.SetAnalyticsCollectionEnabled(false);
                 FirebaseAnalytics.ResetAnalyticsData();
             }
             catch (Exception e)

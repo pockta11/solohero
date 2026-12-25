@@ -1,8 +1,9 @@
-name: Release AAB (Play upload)
+name: Release AAB (ONE store upload)
 
-# Launch plan P0-1..P0-3: the only path to an AAB for Google Play. Manual dispatch with the version name; the version
+# Launch plan P0-1..P0-3: the only path to an AAB for ONE store. Manual dispatch with the version name; the version
 # code is 1000 + this workflow's run number (monotonic, above every CI build code). The build fails unless it is
-# signed with the upload key and carries the Firebase config (BuildAutomator SOLOHERO_RELEASE=1).
+# signed with the upload key and carries the Firebase config and the ONE store license key, which is committed
+# (tools/release/SetOneStoreLicenseKey.ps1) and not a secret (BuildAutomator SOLOHERO_RELEASE=1).
 #
 # Secrets (Settings > Secrets and variables > Actions), created once by the developer:
 #   UNITY_EMAIL, UNITY_PASSWORD           - same as the CI build

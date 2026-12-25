@@ -1,12 +1,18 @@
-"""Google Play feature graphic (1024 x 500, no alpha) from the game's own art (launch plan P0-6).
+"""ONE store images from the game's own art (launch plan P0-6, D-187): the feature graphic (1024 x 578, no alpha) and
+the screenshots at the size the store takes (720 x 1280, at most 1 MB each).
 
 Meadow parallax layers and floor, the knight hero with a pet facing a goblin wave and the demon knight boss, the
 title logo and a tagline in the game font. The ink-cel sheets (D-168) carry 3 texels per art pixel, so sprites are
 scaled by <art scale> / 3 with Lanczos sampling.
 
-    python tools/art/storegen.py            -> _bmad-output/implementation-artifacts/store/feature-graphic-1024x500.png
-    python tools/art/storegen.py out.png    -> a preview elsewhere
+The screenshots taken from the game (store/screenshots/phone-*.png, 1080 x 1920) stay as they are; the copies to upload
+go to store/screenshots/onestore/.
+
+    python tools/art/storegen.py            -> _bmad-output/implementation-artifacts/store/feature-graphic-1024x578.png
+                                               _bmad-output/implementation-artifacts/store/screenshots/onestore/phone-*.png
+    python tools/art/storegen.py out.png    -> a preview of the feature graphic elsewhere
 """
+import glob
 import os
 import sys
 
@@ -15,10 +21,14 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 ART = os.path.join(ROOT, 'Assets', 'SoloHero', 'Art')
-OUT = os.path.join(ROOT, '_bmad-output', 'implementation-artifacts', 'store', 'feature-graphic-1024x500.png')
+STORE = os.path.join(ROOT, '_bmad-output', 'implementation-artifacts', 'store')
+OUT = os.path.join(STORE, 'feature-graphic-1024x578.png')
 FONT = os.path.join(ART, 'Fonts', 'SoloHeroJua.ttf')
-W, H = 1024, 500
-GROUND = 430  # y of the characters' feet
+W, H = 1024, 578
+GROUND = 496  # y of the characters' feet
+LOGO_TOP = 62
+SHOT = (720, 1280)
+SHOT_MAX_BYTES = 1000 * 1000  # the store takes up to 1 MB
 TEXELS = 3  # texels per art pixel in the HD character, map and floor sheets
 
 
@@ -106,15 +116,35 @@ def main(out):
 
     logo = Image.open(os.path.join(ART, 'UI', 'Hd', 'hd_logo.png')).convert('RGBA')
     logo = logo.resize((int(logo.width * 0.62), int(logo.height * 0.62)), Image.LANCZOS)
-    canvas.alpha_composite(logo, (28, 46))
+    canvas.alpha_composite(logo, (28, LOGO_TOP))
 
     draw = ImageDraw.Draw(canvas)
     font = ImageFont.truetype(FONT, 40)
-    outlined_text(draw, (44, 46 + logo.height + 10), '손 놓아도 강해지는 나만의 영웅', font, (255, 255, 255, 255), (40, 26, 60, 255), 3)
+    outlined_text(draw, (44, LOGO_TOP + logo.height + 10), '손 놓아도 강해지는 나만의 영웅', font, (255, 255, 255, 255), (40, 26, 60, 255), 3)
+    # The law asks for this line on advertising material too (store/content-rating.md, "확률 공시").
+    small = ImageFont.truetype(FONT, 20)
+    outlined_text(draw, (24, H - 38), '확률형 아이템(캡슐형) 포함', small, (255, 255, 255, 255), (40, 26, 60, 255), 2)
 
     canvas.convert('RGB').save(out)
     print('feature graphic ->', out)
 
 
+def screenshots():
+    out = os.path.join(STORE, 'screenshots', 'onestore')
+    os.makedirs(out, exist_ok=True)
+    for path in sorted(glob.glob(os.path.join(STORE, 'screenshots', 'phone-*.png'))):
+        img = Image.open(path).convert('RGB')
+        if img.width * SHOT[1] != img.height * SHOT[0]:
+            raise SystemExit('%s is %d x %d, not 9:16' % (path, img.width, img.height))
+        target = os.path.join(out, os.path.basename(path))
+        img.resize(SHOT, Image.LANCZOS).save(target, optimize=True)
+        size = os.path.getsize(target)
+        if size > SHOT_MAX_BYTES:
+            raise SystemExit('%s is %d bytes, over the limit' % (target, size))
+        print('screenshot ->', target, '%d KB' % (size // 1000))
+
+
 if __name__ == '__main__':
     main(sys.argv[1] if len(sys.argv) > 1 else OUT)
+    if len(sys.argv) <= 1:
+        screenshots()

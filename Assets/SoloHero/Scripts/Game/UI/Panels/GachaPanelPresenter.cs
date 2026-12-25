@@ -517,8 +517,9 @@ namespace SoloHero.Game.UI.Panels
         }
 
         /// <summary>
-        /// The disclosure, drawn from the same table the draw uses (GDD rate disclosure rule): every grade in its colour,
-        /// four to a line, then the pity rule. Gear has seven grades (D-113); skills keep their four.
+        /// The disclosure, drawn from the same table the draw uses (GDD rate disclosure rule): the kind of random item
+        /// (D-187: the store review asks for it next to the rates), every grade in its colour, four to a line, then the
+        /// pity rule. Gear has seven grades (D-113); skills keep their four.
         /// </summary>
         private string RatesText(int mode)
         {
@@ -529,28 +530,29 @@ namespace SoloHero.Game.UI.Panels
             int[] open = OpenLevels(mode);
             bool pityOpen = PityOpen(mode);
             int opening = level < _balance.SUMMON_LV_MAX ? SummonLevel.GradeOpeningAt(open, level + 1) : -1;
+            string head;
             if (level >= _balance.SUMMON_LV_MAX)
             {
-                _sb.Append(Strings.Format("gacha.level_max", level));
+                head = Strings.Format("gacha.level_max", level);
             }
             else if (!pityOpen && opening >= 0)
             {
                 // D-123: the gauge above already counts to the next level; this line names what it opens.
-                _sb.Append(Strings.Format("gacha.next_open", level + 1, PanelServices.GradeName(LadderGrade(mode, opening))));
+                head = Strings.Format("gacha.next_open", level + 1, PanelServices.GradeName(LadderGrade(mode, opening)));
             }
             else
             {
                 // D-121: when the next level opens a grade, the line says which; D-159: a late level names its tickets.
                 int left = SummonLevel.PullsFor(_balance, kind, level + 1) - SummonLevel.Pulls(_save, kind);
                 int reward = SummonLevel.RewardTickets(_balance, kind, level + 1);
-                _sb.Append(opening >= 0
+                head = opening >= 0
                     ? Strings.Format("gacha.level_open", level, BigNumberFormat.Format(left), PanelServices.GradeName(LadderGrade(mode, opening)))
                     : reward > 0
                         ? Strings.Format("gacha.level_reward", level, BigNumberFormat.Format(left), Strings.Format(TicketRewardKeys[mode], reward))
-                        : Strings.Format("gacha.level", level, BigNumberFormat.Format(left)));
+                        : Strings.Format("gacha.level", level, BigNumberFormat.Format(left));
             }
 
-            _sb.Append('\n');
+            _sb.Append(Strings.Format("gacha.item_type", head)).Append('\n');
             if (mode == ModeSkill)
             {
                 GachaTableValues table = SkillTable.AtLevel(level);

@@ -2,7 +2,24 @@
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- ONE store (D-187): Android 11+ hides other apps from this one unless they are named here. The purchase SDK
+         looks for the store's payment service, and opens the store app to install or update it. -->
+    <queries>
+        <intent>
+            <action android:name="com.onestore.ipc.iap.IapService.ACTION" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="onestore" />
+        </intent>
+    </queries>
     <application>
+        <!-- D-188: Firebase Analytics starts collecting by itself when the app opens. Off until the player agrees on the
+             consent screen; AnalyticsService turns it on then. It never uses the advertising ID, and what it collects is
+             not for personalized ads: the screen promises statistics only. -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
         <!-- The AdMob App ID comes from GoogleMobileAdsSettings.asset: GMA 11 writes it into
              GoogleMobileAdsPlugin.androidlib at build time (a second copy here could only disagree). -->
         <activity android:name="com.unity3d.player.UnityPlayerActivity"

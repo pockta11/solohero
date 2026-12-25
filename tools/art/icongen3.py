@@ -613,6 +613,15 @@ def plus():
     return L.image()
 
 
+def check():
+    """D-188 consent screen: the white mark in a ticked box."""
+    L = new()
+    d = union(seg(L, 28, 68, 52, 92, 11), seg(L, 52, 92, 100, 36, 11))
+    outline(L, d, 6)
+    fill(L, d, (hexc('#FFFFFF'), hexc('#FFFFFF'), hexc('#D8F0DC')))
+    return L.image()
+
+
 def hand():
     """D-111 tutorial pointer: a white glove pointing up-left with its index finger."""
     L = new()
@@ -920,6 +929,7 @@ def make():
     save(flag(), 'flag')
     save(scroll(), 'scroll')
     save(plus(), 'plus')
+    save(check(), 'check')
     save(next_arrow(), 'next')
     save(hand(), 'hand')
     save(quest(), 'quest')

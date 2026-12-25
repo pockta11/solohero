@@ -31,7 +31,7 @@ namespace SoloHero.Core.Economy
 
         /// <summary>
         /// Not this player's to receive (the receipt is recorded for another account - a replayed receipt) or not one of
-        /// our products: keep it open and never pay. Google refunds a purchase nobody closes within three days.
+        /// our products: keep it open and never pay. ONE store refunds a purchase nobody closes within three days.
         /// </summary>
         Rejected = 3,
 
@@ -43,8 +43,8 @@ namespace SoloHero.Core.Economy
     public delegate Task<DeliveryResult> PurchaseDelivery(IapProduct product, string token);
 
     /// <summary>
-    /// D-181 / D-183: the native store behind the shop (Google Play through Unity IAP in release, an instant fake in
-    /// development builds). The store verifies each purchase's receipt (release: the Google Play signature) and hands
+    /// D-181 / D-183: the native store behind the shop (ONE store in release, D-187; an instant fake in development
+    /// builds). The store verifies each purchase's receipt (release: the ONE store signature) and hands
     /// it to the delivery attached by <see cref="PurchaseService"/>; it closes the purchase only when that delivery
     /// says so. Every callback arrives on the main thread. <see cref="PriceLabel"/> is the store's localized price, or
     /// null before the store answered.
@@ -62,7 +62,7 @@ namespace SoloHero.Core.Economy
         void Buy(IapProduct product, Action<PurchaseOutcome> onDone);
     }
 
-    /// <summary>A store that is never ready: release builds without the purchasing package, or a failed init.</summary>
+    /// <summary>A store that is never ready: builds for a platform without one.</summary>
     public sealed class NoPurchaseGateway : IPurchaseGateway
     {
         public bool IsReady => false;

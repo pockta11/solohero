@@ -29,6 +29,9 @@ namespace SoloHero.Game.Boot
         private float _poll;
         private bool _texts;
 
+        /// <summary>D-188: the bar stands still while the player reads the consent screen in front of it.</summary>
+        public bool Waiting { get; set; }
+
         private void Awake()
         {
             DontDestroyOnLoad(gameObject);
@@ -52,6 +55,7 @@ namespace SoloHero.Game.Boot
         {
             float dt = Time.unscaledDeltaTime;
             if (!_texts && Strings.Count > 0) ShowTexts();
+            if (Waiting) return;
             if (!_ready)
             {
                 // Creep a little past the last report so a slow step still shows life, but never reach the end.

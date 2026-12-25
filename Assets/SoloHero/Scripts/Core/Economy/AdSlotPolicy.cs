@@ -64,6 +64,8 @@ namespace SoloHero.Core.Economy
         /// </summary>
         public Result Complete(AdSlot slot, AdOutcome outcome)
         {
+            if (outcome == AdOutcome.NoConsent) return Result.Fail(FailReason.AdConsentNeeded);
+            if (outcome == AdOutcome.Preparing) return Result.Fail(FailReason.AdPreparing);
             if (outcome != AdOutcome.Rewarded) return Result.Fail(FailReason.AdUnavailable);
             Result can = CanUse(slot);
             if (!can.Ok) return can;

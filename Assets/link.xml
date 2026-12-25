@@ -3,4 +3,6 @@
     <type fullname="SoloHero.Core.Save.SaveDataV2" preserve="all"/>
     <type fullname="SoloHero.Core.Save.PlayerDataV1" preserve="all"/>
   </assembly>
+  <!-- ONE store plugin (D-187): Java calls its listeners by method name, which code stripping cannot see. -->
+  <assembly fullname="OneStoreCorp.Plugins" preserve="all" ignoreIfMissing="1"/>
 </linker>

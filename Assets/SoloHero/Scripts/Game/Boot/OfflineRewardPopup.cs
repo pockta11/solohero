@@ -74,13 +74,13 @@ namespace SoloHero.Game.Boot
             ads.Show(outcome =>
             {
                 _adBusy = false;
-                bool rewarded = policy.Complete(AdSlot.OfflineDouble, outcome).Ok;
-                UI.Common.GameAnalytics.Log(rewarded ? AnalyticsEvents.AdReward : AnalyticsEvents.AdFail,
+                Result watched = policy.Complete(AdSlot.OfflineDouble, outcome);
+                UI.Common.GameAnalytics.Log(watched.Ok ? AnalyticsEvents.AdReward : AnalyticsEvents.AdFail,
                     AnalyticsParam.Of(AnalyticsEvents.PSlot, AdSlot.OfflineDouble.ToString()));
-                if (rewarded)
+                if (watched.Ok)
                     ClaimWith(adDoubled: true);
                 else
-                    RefreshDoubleButton(failed: true);
+                    RefreshDoubleButton(watched.Reason);
             });
         }
 
@@ -125,14 +125,17 @@ namespace SoloHero.Game.Boot
                 boot.NotifyOfflineClaimed();
         }
 
-        private void RefreshDoubleButton(bool failed = false)
+        /// <summary>The label is the only place here for a failure; one who does not agree to ads (D-188) needs none.</summary>
+        private void RefreshDoubleButton(FailReason failed = FailReason.None)
         {
             if (_doubleButton == null) return;
             AdSlotPolicy policy = TryGet<AdSlotPolicy>();
             int left = policy != null ? policy.Remaining(AdSlot.OfflineDouble) : 0;
             _doubleButton.interactable = left > 0;
             if (_doubleLabel != null)
-                _doubleLabel.text = failed ? Strings.Get("offline.ad_failed") : Strings.Format("offline.double", left);
+                _doubleLabel.text = failed == FailReason.AdPreparing ? Strings.Get("offline.ad_preparing")
+                    : failed == FailReason.AdUnavailable ? Strings.Get("offline.ad_failed")
+                    : Strings.Format("offline.double", left);
         }
 
         private Text FindGoldText()

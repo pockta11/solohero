@@ -16,7 +16,7 @@ namespace SoloHero.Core.Economy
     {
         public IapProduct Product { get; init; }
 
-        /// <summary>The store's product id (Google Play Console); the save keys off <see cref="Id"/>.</summary>
+        /// <summary>The store's product id (ONEconsole, managed products); the save keys off <see cref="Id"/>.</summary>
         public string StoreId { get; init; } = "";
 
         /// <summary>Shown while the store has no localized price yet (Korean won).</summary>

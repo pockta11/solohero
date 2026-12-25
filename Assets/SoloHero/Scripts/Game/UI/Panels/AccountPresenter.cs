@@ -3,8 +3,10 @@ using System.Threading.Tasks;
 using SoloHero.Core.Analytics;
 using SoloHero.Core.Common;
 using SoloHero.Core.Config;
+using SoloHero.Core.Privacy;
 using SoloHero.Core.Save;
 using SoloHero.Core.Stage;
+using SoloHero.Game.Boot;
 using SoloHero.Game.Infrastructure;
 using SoloHero.Game.UI.Common;
 using UnityEngine;
@@ -14,8 +16,8 @@ namespace SoloHero.Game.UI.Panels
 {
     /// <summary>
     /// D-134 account window, opened from the settings: the account id (copy), device transfer (issue a 24 h code /
-    /// enter a code from the old device), Google's privacy options where UMP requires them (D-135) and deleting all
-    /// data. Taking a transfer and deleting both ask first in a confirm box and restart the app when done.
+    /// enter a code from the old device), the D-188 consent screen again (statistics and ads can be switched there),
+    /// Google's privacy options where UMP requires them (D-135) and deleting all data. Taking a transfer and deleting both ask first in a confirm box and restart the app when done.
     /// </summary>
     public sealed class AccountPresenter : MonoBehaviour
     {
@@ -142,6 +144,13 @@ namespace SoloHero.Game.UI.Panels
                 Result deleted = await _account.DeleteAllDataAsync();
                 if (!deleted.Ok) _toast?.ShowFailure(deleted.Reason);
             });
+        }
+
+        /// <summary>D-188: the consent screen with today's choices; what is changed there takes effect at once.</summary>
+        public void OpenConsent()
+        {
+            if (_busy) return;
+            PanelServices.TryGet<ConsentScreen>()?.OpenSettings(PanelServices.TryGet<ConsentService>());
         }
 
         public void ShowPrivacyOptions()

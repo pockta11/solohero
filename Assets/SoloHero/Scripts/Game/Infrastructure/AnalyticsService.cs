@@ -3,28 +3,43 @@ using System.Collections.Generic;
 using Firebase.Analytics;
 using SoloHero.Core.Analytics;
 using SoloHero.Core.Common;
+using SoloHero.Core.Privacy;
 
 namespace SoloHero.Game.Infrastructure
 {
     /// <summary>
     /// Firebase Analytics adapter (E6-15). Only active when Firebase dependencies resolved at boot; otherwise every call
     /// is dropped (local mode, editor without google-services.json). Never throws into gameplay.
+    /// D-188: only with the player's consent. The SDK would start collecting by itself when the app opens, so the manifest
+    /// turns it off (firebase_analytics_collection_enabled) and this class switches it with the consent. The SDK remembers
+    /// the last switch for good, so it is set on every start, off as well as on.
     /// </summary>
     public sealed class AnalyticsService : IAnalytics
     {
-        private readonly bool _enabled;
+        private readonly ConsentService _consent;
+        private bool _enabled;
 
-        public AnalyticsService(bool firebaseReady)
+        public AnalyticsService(bool firebaseReady, ConsentService consent)
         {
-            _enabled = firebaseReady;
-            if (!_enabled) return;
+            _consent = consent ?? throw new ArgumentNullException(nameof(consent));
+            if (!firebaseReady) return;
+            Apply();
+            _consent.Changed += Apply;
+        }
+
+        private void Apply()
+        {
+            bool was = _enabled;
+            _enabled = false;
             try
             {
-                FirebaseAnalytics.SetAnalyticsCollectionEnabled(true);
+                FirebaseAnalytics.SetAnalyticsCollectionEnabled(_consent.Analytics);
+                // Taken back: the device forgets its analytics id too, so nothing later joins up with what was sent.
+                if (was && !_consent.Analytics) FirebaseAnalytics.ResetAnalyticsData();
+                _enabled = _consent.Analytics;
             }
             catch (Exception e)
             {
-                _enabled = false;
                 Core.Common.Log.Warn(LogTag.Boot, "analytics disabled: " + e.Message);
             }
         }

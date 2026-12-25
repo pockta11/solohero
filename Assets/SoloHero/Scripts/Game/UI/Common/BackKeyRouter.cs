@@ -5,7 +5,7 @@ using UnityEngine;
 namespace SoloHero.Game.UI.Common
 {
     /// <summary>
-    /// Android back key (E7-14, GDD UI rule): closes the top-most open layer - quit confirm, offline reward (claims x1), gacha reveal, stage select, settings,
+    /// Android back key (E7-14, GDD UI rule): closes the top-most open layer - consent screen (D-188), quit confirm, offline reward (claims x1), gacha reveal, stage select, settings,
     /// then the open growth panel. With nothing open it asks before quitting, so a stray back press in battle never
     /// closes the game. Quitting saves first (the same flush as pause).
     /// </summary>
@@ -45,6 +45,14 @@ namespace SoloHero.Game.UI.Common
 
         public void HandleBack()
         {
+            // D-188: the consent screen lies over everything else and lives on from the boot scene.
+            ConsentScreen consent = PanelServices.TryGet<ConsentScreen>();
+            if (consent != null && consent.IsOpen)
+            {
+                consent.Close();
+                return;
+            }
+
             if (_quitConfirm != null && _quitConfirm.activeSelf)
             {
                 CancelQuit();

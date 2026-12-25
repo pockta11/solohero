@@ -4,13 +4,7 @@
     "references": [
         "SoloHero.Core",
         "Unity.Notifications.Android",
-        "UnityEngine.Purchasing",
-        "Unity.Services.Core",
-        "UnityEngine.Purchasing.Stores",
-        "Purchasing.Common",
-        "UnityEngine.Purchasing.Security",
-        "UnityEngine.Purchasing.SecurityStub",
-        "UnityEngine.Purchasing.SecurityCore"
+        "OneStoreCorp.Plugins"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -24,11 +18,6 @@
             "name": "com.unity.mobile.notifications",
             "expression": "2.0.0",
             "define": "SOLOHERO_NOTIFICATIONS"
-        },
-        {
-            "name": "com.unity.purchasing",
-            "expression": "4.0.0",
-            "define": "SOLOHERO_IAP"
         }
     ],
     "noEngineReferences": false

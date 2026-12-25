@@ -13,6 +13,12 @@ namespace SoloHero.Game.Config
         public string rewardedAdUnitIdRelease = "";
         public bool useTestAdIds = true;
 
+        /// <summary>
+        /// D-188: where store/privacy-policy.html is published (https). The consent screen links to it; a release build is
+        /// refused without it.
+        /// </summary>
+        public string privacyPolicyUrl = "";
+
         /// <summary>QA builds (SOLOHERO_NO_ADS=1) turn the ad SDK off entirely; the normal paths stay usable.</summary>
         public bool adsEnabled = true;
 

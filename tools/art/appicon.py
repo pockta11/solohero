@@ -1,7 +1,7 @@
 """App icon (D-097, D-168): the ink-cel paladin over the meadow background.
 
 Android adaptive icon = 432 px background + 432 px foreground (the launcher masks to the centre ~288 px), plus a
-512 px full-bleed legacy icon that is also the Play Store icon. Reads the current sheets, so run it after
+512 px full-bleed legacy icon that is also the ONE store icon. Reads the current sheets, so run it after
 build3d.py / mapgen_hd.py.
 
 Run: python tools/art/appicon.py [--hero PNG]  ->  Assets/SoloHero/Art/Icons/app_icon_{bg,fg,legacy}.png

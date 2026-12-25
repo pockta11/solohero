@@ -10,13 +10,16 @@ namespace SoloHero.Core.Boot
 {
     public static class BootFlow
     {
+        /// <summary>The user id of a session without an account: everything stays on the device.</summary>
+        public const string LocalUserId = "local";
+
         public static async Task<BootReport> RunAsync(
             IAuthGateway auth,
             Func<string, SaveService> createSave,
             BalanceValues balance,
             IClock clock)
         {
-            string userId = "local";
+            string userId = LocalUserId;
             try
             {
                 string signedIn = await auth.SignInAsync();
@@ -25,10 +28,10 @@ namespace SoloHero.Core.Boot
             catch (Exception e)
             {
                 Log.Warn(LogTag.Boot, "auth failed, local mode: " + e.Message);
-                userId = "local";
+                userId = LocalUserId;
             }
 
-            bool usedLocal = userId == "local";
+            bool usedLocal = userId == LocalUserId;
             SaveService save = null;
             try
             {
@@ -37,9 +40,9 @@ namespace SoloHero.Core.Boot
             catch (Exception e)
             {
                 Log.Warn(LogTag.Boot, "save setup failed, local mode: " + e.Message);
-                userId = "local";
+                userId = LocalUserId;
                 usedLocal = true;
-                try { save = createSave("local"); }
+                try { save = createSave(LocalUserId); }
                 catch (Exception inner)
                 {
                     Log.Warn(LogTag.Boot, "local save setup failed: " + inner.Message);

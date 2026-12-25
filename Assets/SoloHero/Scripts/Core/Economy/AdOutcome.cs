@@ -9,6 +9,12 @@ namespace SoloHero.Core.Economy
         Closed,
 
         /// <summary>Not loaded or failed to show: no reward, the normal path stays available.</summary>
-        Failed
+        Failed,
+
+        /// <summary>D-188: the player has not agreed to ads (and did not when asked just now).</summary>
+        NoConsent,
+
+        /// <summary>D-188: the player agreed to ads just now; the first one is still being loaded.</summary>
+        Preparing
     }
 }

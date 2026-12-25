@@ -9,7 +9,7 @@ namespace SoloHero.Game.Infrastructure
 {
     public sealed class AuthService : IAuthGateway
     {
-        public const string LocalUserId = "local";
+        public const string LocalUserId = BootFlow.LocalUserId;
 
         /// <summary>D-136: a first launch without a network plays in local mode instead of waiting on sign-in.</summary>
         public const int SignInTimeoutMs = 10000;

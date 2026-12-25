@@ -14,12 +14,13 @@ using UnityEngine;
 ///
 /// Environment variables (all optional):
 ///   SOLOHERO_DEV_BUILD=1          -> BuildOptions.Development (defines DEVELOPMENT_BUILD)
-///   SOLOHERO_VERSION_CODE=<int>   -> Android versionCode for this build (CI passes github.run_number; every Play
+///   SOLOHERO_VERSION_CODE=<int>   -> Android versionCode for this build (CI passes github.run_number; every store
 ///                                    upload needs a higher code). Without it the ProjectSettings value is used.
 ///   SOLOHERO_VERSION_NAME=<x.y.z> -> versionName for this build (the Release workflow input).
-///   SOLOHERO_RELEASE=1            -> a Play upload: fails unless it is signed with an upload key, carries
-///                                    Assets/google-services.json and the Google Play license key (PlayLicenseKey,
-///                                    tools/release/SetPlayLicenseKey.ps1) and has ads, no development flag and no x86_64.
+///   SOLOHERO_RELEASE=1            -> a ONE store upload: fails unless it is signed with an upload key, carries
+///                                    Assets/google-services.json and the ONE store license key (OneStoreLicenseKey,
+///                                    tools/release/SetOneStoreLicenseKey.ps1), has the consent screen and the address
+///                                    of the privacy policy (D-188), and has ads, no development flag and no x86_64.
 ///   SOLOHERO_NO_ADS=1             -> QA build without the ad SDK (BuildConfig.adsEnabled = false for this build only)
 ///   SOLOHERO_X86_64=1             -> also build x86_64 for this build only (native emulator runs; not for release).
 ///                                    EDM4U then rewrites mainTemplate.gradle / AndroidResolverDependencies.xml - revert both.
@@ -144,11 +145,12 @@ public static class BuildAutomator
         }
 
         VerifyNativeLibraries(outputPath);
+        VerifyStoreManifest(outputPath);
     }
 
     /// <summary>
-    /// Launch plan P0-2: a Play upload needs the upload key (Play refuses debug signing) and the Firebase config (without
-    /// it the app boots in local mode: no cloud save, no analytics), and must be a plain release with ads.
+    /// Launch plan P0-2: a store upload needs the upload key (never debug signing) and the Firebase config (without it the
+    /// app boots in local mode: no cloud save, no analytics), and must be a plain release with ads.
     /// </summary>
     private static void CheckReleaseRequirements()
     {
@@ -163,11 +165,30 @@ public static class BuildAutomator
                  || Environment.GetEnvironmentVariable("SOLOHERO_NO_ADS") == "1"
                  || Environment.GetEnvironmentVariable("SOLOHERO_X86_64") == "1")
             Fail("release build cannot be a development, no-ads or x86_64 build");
-        else if (!SoloHero.Game.Infrastructure.PlayLicenseKey.Present)
+        else if (!SoloHero.Core.Economy.StoreSignature.IsUsableKey(SoloHero.Game.Infrastructure.OneStoreLicenseKey.Get()))
             // D-183: without it every receipt fails the signature check and the shop stays closed.
-            Fail("release build needs the Google Play license key: pwsh tools/release/SetPlayLicenseKey.ps1 -Key <base64 from Play Console>");
+            Fail("release build needs the ONE store license key: pwsh tools/release/SetOneStoreLicenseKey.ps1 -Key <key from ONEconsole>");
+        else if (!HasConsentScreen())
+            // D-188: without it nobody could agree, and every player would stay in local mode.
+            Fail("the boot scene has no consent screen: Tools > Setup > Build Growth UI (GameUiBuilder.BuildBatch)");
+        else if (!HasPolicyUrl())
+            Fail("release build needs the address of the published privacy policy: pwsh tools/release/SetPrivacyPolicyUrl.ps1 -Url <https address>");
         else
             Debug.Log("[Build] release requirements met");
+    }
+
+    private static bool HasConsentScreen()
+    {
+        const string script = "Assets/SoloHero/Scripts/Game/Boot/ConsentScreen.cs";
+        const string scene = "Assets/SoloHero/Scenes/Boot.unity";
+        string guid = AssetDatabase.AssetPathToGUID(script);
+        return !string.IsNullOrEmpty(guid) && File.Exists(scene) && File.ReadAllText(scene).Contains(guid);
+    }
+
+    private static bool HasPolicyUrl()
+    {
+        var config = AssetDatabase.LoadAssetAtPath<SoloHero.Game.Config.BuildConfig>(BuildConfigPath);
+        return config != null && Uri.TryCreate(config.privacyPolicyUrl, UriKind.Absolute, out Uri url) && url.Scheme == Uri.UriSchemeHttps;
     }
 
     private static void ApplyVersionNameFromEnvironment()
@@ -239,6 +260,46 @@ public static class BuildAutomator
         catch (Exception e)
         {
             Fail("could not inspect " + aabPath + ": " + e.Message);
+        }
+    }
+
+    /// <summary>
+    /// D-187: the merged manifest must let the app see ONE store's payment service (Android 11+ hides other apps: the SDK
+    /// would tell every player that ONE store is not installed) and carry the SDK's payment screen. An upload must not
+    /// carry the SDK's developer option, which points purchases at a test store, or Google's billing permission.
+    /// D-188: the switch that keeps Firebase Analytics off until the player agrees has to have survived the merge too.
+    /// </summary>
+    private static void VerifyStoreManifest(string aabPath)
+    {
+        string[] required = { "com.onestore.ipc.iap.IapService.ACTION", "com.gaa.sdk.iap.ProxyActivity", "firebase_analytics_collection_enabled" };
+        string[] refused = { "onestore:dev_option", "com.android.vending.BILLING" };
+        try
+        {
+            string manifest;
+            using (ZipArchive zip = ZipFile.OpenRead(aabPath))
+            using (var reader = new StreamReader(zip.GetEntry("base/manifest/AndroidManifest.xml").Open(), System.Text.Encoding.ASCII))
+                manifest = reader.ReadToEnd(); // protobuf, with its strings in plain text
+
+            foreach (string text in required)
+            {
+                if (manifest.Contains(text)) continue;
+                Fail("the merged manifest has no " + text + " (needed by ONE store purchases and the D-188 consent)");
+                return;
+            }
+
+            bool release = Environment.GetEnvironmentVariable("SOLOHERO_RELEASE") == "1";
+            foreach (string text in refused)
+            {
+                if (!release || !manifest.Contains(text)) continue;
+                Fail("the merged manifest of an upload carries " + text);
+                return;
+            }
+
+            Debug.Log("[Build] store manifest verified");
+        }
+        catch (Exception e)
+        {
+            Fail("could not read the manifest of " + aabPath + ": " + e.Message);
         }
     }
 

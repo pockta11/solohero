@@ -291,14 +291,14 @@ namespace SoloHero.Tests.EditMode
             int grants = 0;
             store.Purchased += g => grants++;
 
-            Assert.AreEqual(DeliveryResult.Granted, store.DeliverAsync(IapProduct.GemSmall, "gp-token-1").Result);
+            Assert.AreEqual(DeliveryResult.Granted, store.DeliverAsync(IapProduct.GemSmall, "store-token-1").Result);
             double after = save.gem;
             Assert.AreEqual(b.IAP_GEM_SMALL * b.IAP_FIRST_BONUS_MULT, after, 1e-9);
-            Assert.IsTrue(ledger.IsGranted(PurchaseTokens.Key("gp-token-1")), "the ledger knows it was paid");
+            Assert.IsTrue(ledger.IsGranted(PurchaseTokens.Key("store-token-1")), "the ledger knows it was paid");
             Assert.AreEqual(1, requester.Count, "the grant saved");
 
             // The store reports the same purchase again (a crash before it was closed): nothing more is paid.
-            Assert.AreEqual(DeliveryResult.AlreadyGranted, store.DeliverAsync(IapProduct.GemSmall, "gp-token-1").Result);
+            Assert.AreEqual(DeliveryResult.AlreadyGranted, store.DeliverAsync(IapProduct.GemSmall, "store-token-1").Result);
             Assert.AreEqual(after, save.gem, 1e-9);
             Assert.AreEqual(1, grants);
             Assert.AreEqual(1, save.iapCount);

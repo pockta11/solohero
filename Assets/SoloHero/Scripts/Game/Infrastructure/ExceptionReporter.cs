@@ -6,7 +6,7 @@ using UnityEngine;
 namespace SoloHero.Game.Infrastructure
 {
     /// <summary>
-    /// P1-2: C# exceptions do not crash a Unity app, so Play's Android vitals never sees them. Every distinct exception,
+    /// P1-2: C# exceptions do not crash a Unity app, so no crash report ever shows them. Every distinct exception,
     /// error or failed assert of the session goes to analytics as "app_exception" (message and first stack frame, see
     /// <see cref="ExceptionSummary"/>), at most <see cref="MaxPerSession"/>, so they show up in Firebase - without a new
     /// native SDK (the 16 KB page check stays as it is). Reports wait until analytics is registered at boot.
@@ -14,6 +14,12 @@ namespace SoloHero.Game.Infrastructure
     public static class ExceptionReporter
     {
         public const int MaxPerSession = 10;
+
+        /// <summary>
+        /// ONE store's plugin logs everyday refusals (not signed in, no network) as errors, and some of its lines carry a
+        /// purchase's data. Neither belongs in analytics: the store gateway reports what matters (purchase_check).
+        /// </summary>
+        private const string StorePluginPrefix = "ONE Store: ";
 
         private static readonly object Gate = new object();
         private static readonly Queue<(LogType Type, ExceptionSummary Summary)> Pending = new Queue<(LogType, ExceptionSummary)>();
@@ -62,6 +68,7 @@ namespace SoloHero.Game.Infrastructure
         private static void OnLog(string condition, string stackTrace, LogType type)
         {
             if (type != LogType.Exception && type != LogType.Error && type != LogType.Assert) return;
+            if (type == LogType.Error && condition != null && condition.StartsWith(StorePluginPrefix, System.StringComparison.Ordinal)) return;
             ExceptionSummary summary = ExceptionSummary.From(condition, stackTrace);
             lock (Gate)
             {

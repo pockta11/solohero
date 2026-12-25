@@ -8,6 +8,7 @@ using SoloHero.Core.Equipment;
 using SoloHero.Core.Gacha;
 using SoloHero.Core.Progression;
 using SoloHero.Core.Growth;
+using SoloHero.Core.Privacy;
 using SoloHero.Core.Save;
 using SoloHero.Core.Settings;
 using SoloHero.Core.Skills;
@@ -28,6 +29,8 @@ namespace SoloHero.Game.Boot
         [SerializeField] private TextAsset _strings;
         [Tooltip("D-108: the loading screen; when set, the game scene loads asynchronously behind it.")]
         [SerializeField] private LoadingScreen _loading;
+        [Tooltip("D-188: asks for consent before anything is collected; without it the game plays locally.")]
+        [SerializeField] private ConsentScreen _consentScreen;
 
         private SaveService _save;
         private SaveDataV2 _data;
@@ -70,8 +73,15 @@ namespace SoloHero.Game.Boot
             _returnMonotonic = _clock.MonotonicSeconds;
             var clock = _clock;
             var auth = new AuthService(_clock);
+            // D-188: before the account, the server, analytics and ads - none of them starts without the player's consent.
+            var consent = new ConsentService(new ConsentStore(), clock);
+            Services.Register(consent);
+            if (_consentScreen != null) Services.Register(_consentScreen);
+            if (_loading != null) _loading.Waiting = consent.IsNeeded;
+            IAuthGateway signIn = await ConsentGate.PassAsync(consent, ConsentPrompt, auth);
+            if (_loading != null) _loading.Waiting = false;
             if (_loading != null) _loading.SetProgress(0.15f);
-            BootReport report = await BootFlow.RunAsync(auth, CreateSave, balance, clock);
+            BootReport report = await BootFlow.RunAsync(signIn, CreateSave, balance, clock);
             if (_loading != null) _loading.SetProgress(0.5f);
 
             _save = report.Save;
@@ -90,7 +100,7 @@ namespace SoloHero.Game.Boot
             RegisterGrowth(balance, requester);
             RegisterAds(balance, clock, requester);
             RegisterSettingsAndAudio();
-            Services.Register<IAnalytics>(new AnalyticsService(auth.FirebaseReady));
+            Services.Register<IAnalytics>(new AnalyticsService(auth.FirebaseReady, consent));
             if (_pendingTamper != null)
             {
                 string pending = _pendingTamper;
@@ -127,6 +137,9 @@ namespace SoloHero.Game.Boot
 
             EnterGame();
         }
+
+        /// <summary>The consent screen, or a real null when the scene has none (Unity's own null does not show on an interface).</summary>
+        private IConsentPrompt ConsentPrompt => _consentScreen != null ? _consentScreen : null;
 
         /// <summary>
         /// D-133 / GDD offline rule 1: coming back from the background pays the time away too (before, only a cold
@@ -178,6 +191,7 @@ namespace SoloHero.Game.Boot
             if (GetComponent<MainThreadDispatcher>() == null) gameObject.AddComponent<MainThreadDispatcher>();
             AdService ads = GetComponent<AdService>();
             Services.Register<IAdGateway>(ads != null ? ads : new NoAdGateway());
+            if (ads != null) ads.Begin(Services.Get<ConsentService>(), ConsentPrompt);
             Services.Register(new AdSlotPolicy(balance, _data, clock, requester));
             Services.Register(new GemShop(balance, requester));
             var daily = new SoloHero.Core.Daily.DailyService(balance, _data, clock, requester);
@@ -196,9 +210,8 @@ namespace SoloHero.Game.Boot
             Services.Register(new SoloHero.Core.Stage.TowerService(balance, _data, requester));
             // D-175: the weekly raid (entries and shop on the trusted clock's local week).
             Services.Register(new SoloHero.Core.Stage.RaidService(balance, _data, clock, requester));
-            // D-181 store: Google Play through Unity IAP in release builds, an instant fake while developing (the
-            // emulator has no Play Store), nothing when the purchasing package is absent. D-183: every purchase is
-            // recorded once in the server's purchase ledger before it is paid.
+            // D-181 store: ONE store in release builds (D-187), an instant fake while developing (the emulator has no
+            // ONE store app). D-183: every purchase is recorded once in the server's purchase ledger before it is paid.
             bool qaBuild = ads != null && ads.QaBuild;
             // D-184: no purchase is paid in a session whose saves would not reach the server copy (it would be replaced).
             SaveService save = _save;

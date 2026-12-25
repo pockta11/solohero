@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Story 1-09 helper: verifies an AAB for Google Play's 16 KB page-size requirement.
+  Story 1-09 helper: verifies that an AAB runs on devices with 16 KB memory pages (Android 15 and later).
 
 .DESCRIPTION
   1. bundletool build-apks --mode=universal  -> universal.apk

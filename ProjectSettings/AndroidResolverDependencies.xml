@@ -14,6 +14,7 @@
     <package>com.google.firebase:firebase-common:22.2.1</package>
     <package>com.google.firebase:firebase-database:22.0.2</package>
     <package>com.google.firebase:firebase-database-unity:13.17.0</package>
+    <package>com.onestorecorp.sdk:sdk-iap:21.04.00</package>
   </packages>
   <files>
     <file>Assets/GeneratedLocalRepo/Firebase/m2repository/com/google/firebase/firebase-analytics-unity/13.17.0/firebase-analytics-unity-13.17.0.aar</file>
