@@ -38,6 +38,20 @@ fi
 activated=0
 editor_pid=""
 
+# Hands the Personal seat back; returns 1 unless the log says it was returned. --activate-all takes the seat as an
+# entitlement, so there is no .ulf file for the licensing client's --return-ulf to return. The editor can return it, with
+# the account's credentials, but may exit non-zero after it did, so the log decides (both measured by game-ci/cli on
+# 2022.3.62f3, dist/platforms/ubuntu/steps/return_license.sh). Only the licensing lines of that log are printed.
+return_seat() {
+  local log project
+  log="$(mktemp)"
+  project="$(mktemp -d)"
+  timeout -k 10 180 unity-editor -batchmode -nographics -quit -returnlicense \
+    -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -projectPath "$project" -logFile "$log" >/dev/null 2>&1 || true
+  grep -F 'Licensing::' "$log" || true
+  grep -qE 'Successfully returned (the entitlement|ULF) license|License has been returned' "$log"
+}
+
 cleanup() {
   local rc=$?
   if [[ -n "$editor_pid" ]] && kill -0 "$editor_pid" 2>/dev/null; then
@@ -47,7 +61,7 @@ cleanup() {
   fi
   if [[ "$activated" == "1" ]]; then
     echo "== returning Personal seat"
-    "$CLIENT" --return-ulf || echo "::warning::seat return failed - check the Unity account for a stuck activation"
+    return_seat || echo "::warning::seat return failed - check the Unity account for a stuck activation"
   fi
   exit "$rc"
 }
