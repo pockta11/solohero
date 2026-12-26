@@ -1,7 +1,7 @@
 ﻿#requires -Version 7
 <#
 .SYNOPSIS
-  Creates the ONE store upload key (launch plan P0-1) and prints what the Release workflow needs.
+  Creates the upload key for ONE store and Google Play (launch plan P0-1) and prints what the Release workflow needs.
 
 .DESCRIPTION
   Run once, by the developer. Writes an RSA 4096 keystore valid for 30 years OUTSIDE the repository (default
@@ -11,10 +11,10 @@
       UPLOAD_KEY_PASS (written to secrets.txt next to the keystore).
   Back the keystore and secrets.txt up in two offline places: every update must be signed with this same key, and a lost
   one can only be replaced through ONE store's support (contact > technical support).
-  Signing option when the first AAB is registered: "ONE store manages and protects the app signing key". ONE store then
-  signs what players install with its own key; this key only uploads. Whatever asks for the app's certificate (Google's
-  Android developer verification, Firebase) needs ONE store's fingerprint (ONEconsole > the binary > signing key
-  information), not this one.
+  Signing option when the first AAB is registered: "ONE store manages and protects the app signing key" on ONE store, the
+  key Google generates on Google Play (D-189). Each store then signs what players install with its own key; this key only
+  uploads, to both. Whatever asks for the app's certificate (Google's Android developer verification, Firebase) needs the
+  stores' fingerprints (ONEconsole > the binary > signing key information; Play Console > app signing), not this one.
 
 .EXAMPLE
   pwsh tools/release/NewUploadKey.ps1
@@ -68,7 +68,7 @@ $secrets = Join-Path $outFull "secrets.txt"
     "UPLOAD_KEY_ALIAS=$Alias",
     "UPLOAD_KEY_PASS=$password",
     "UPLOAD_KEYSTORE_BASE64=$base64",
-    "# 업로드 키 인증서 지문 (이용자에게 배포되는 앱의 지문은 ONEconsole의 바이너리 > 서명 키 정보에 있습니다):",
+    "# 업로드 키 인증서 지문 (이용자에게 배포되는 앱의 지문은 ONEconsole의 바이너리 > 서명 키 정보, Play Console의 앱 서명에 있습니다):",
     "# $sha1",
     "# $sha256"
 ) | Set-Content -Encoding utf8 $secrets
@@ -83,5 +83,5 @@ Write-Host "다음 할 일:"
 Write-Host "  1. 두 파일을 오프라인 두 곳에 백업합니다."
 Write-Host "  2. secrets.txt의 값 4개와 GOOGLE_SERVICES_JSON_BASE64를 GitHub 시크릿에 넣습니다. 마지막 값은 이렇게 만듭니다:"
 Write-Host "     [Convert]::ToBase64String([IO.File]::ReadAllBytes('Assets\google-services.json'))"
-Write-Host "  3. 'Release AAB (ONE store upload)' 워크플로를 실행합니다."
-Write-Host "  4. ONEconsole에 AAB를 처음 올릴 때 서명 옵션은 'ONE store가 앱 서명키를 관리 보호'를 고릅니다."
+Write-Host "  3. 'Release AAB (store upload)' 워크플로를 스토어마다 한 번씩 실행합니다(store: onestore 또는 googleplay)."
+Write-Host "  4. AAB를 처음 올릴 때 서명 옵션은 ONEconsole에서는 'ONE store가 앱 서명키를 관리 보호', Play Console에서는 Google이 만드는 앱 서명 키를 고릅니다."

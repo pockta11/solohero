@@ -1,6 +1,6 @@
 # 원스토어 수집정보 입력값 (E9-14 · D-187, 2026-12-26 원스토어 기준으로 다시 씀)
 
-ONEconsole → 상품현황 → 공통정보 → 기본정보 → **정보 수집 및 공유 여부**에 넣을 답이다. 검증을 거쳐 상품 상세 페이지에 공개되고, 실제 동작과 다르면 시정 조치를 받을 수 있다. (파일 이름은 이전 Google Play 양식 때 그대로 두었다.)
+ONEconsole → 상품현황 → 공통정보 → 기본정보 → **정보 수집 및 공유 여부**에 넣을 답이다. 검증을 거쳐 상품 상세 페이지에 공개되고, 실제 동작과 다르면 시정 조치를 받을 수 있다. (파일 이름은 이전 Google Play 양식 때 그대로 두었다. Google Play의 데이터 보안 답은 `google-play/play-console.md` 7번에 있다.)
 
 앱이 쓰는 SDK: Firebase Authentication(익명), Firebase Realtime Database, Firebase Analytics, Google Mobile Ads(AdMob) + User Messaging Platform(동의), **원스토어 인앱결제 SDK V21(21.04.00, D-187)**. 결제 수단(카드 번호 등)은 원스토어가 처리하고 앱은 보지 않는다. 오류 기록은 Analytics 이벤트로 보낸다(D-135).
 

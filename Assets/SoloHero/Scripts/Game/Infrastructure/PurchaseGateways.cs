@@ -7,16 +7,19 @@ using UnityEngine;
 
 namespace SoloHero.Game.Infrastructure
 {
-    /// <summary>D-181 / D-183 / D-187: picks the store adapter and the purchase ledger for this build.</summary>
+    /// <summary>D-181 / D-183 / D-187 / D-189: picks the store adapter and the purchase ledger for this build.</summary>
     public static class PurchaseGateways
     {
         /// <summary>
         /// The fake store in the editor, development builds and QA builds without the ad SDK (<paramref name="qaBuild"/>,
-        /// never shipped - the emulator has no ONE store app); ONE store in Android release builds; else none.
+        /// never shipped - the emulator has no ONE store app); ONE store in Android release builds; else none. A Google
+        /// Play build sells nothing, its development builds included - they show the shop its players get (D-189).
         /// </summary>
         public static IPurchaseGateway Create(GameObject host, bool qaBuild)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if SOLOHERO_GOOGLE_PLAY
+            return new NoPurchaseGateway();
+#elif UNITY_EDITOR || DEVELOPMENT_BUILD
             return new FakePurchaseGateway();
 #else
             if (qaBuild) return new FakePurchaseGateway();
@@ -30,11 +33,11 @@ namespace SoloHero.Game.Infrastructure
 
         /// <summary>
         /// D-183: the server's purchase records for the real store; the fake store's receipts are made up, so a memory
-        /// ledger stands in for it.
+        /// ledger stands in for it, and for a build that sells nothing.
         /// </summary>
         public static IPurchaseLedger CreateLedger(string userId, bool qaBuild)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if SOLOHERO_GOOGLE_PLAY || UNITY_EDITOR || DEVELOPMENT_BUILD
             return new LocalPurchaseLedger();
 #else
             if (qaBuild) return new LocalPurchaseLedger();

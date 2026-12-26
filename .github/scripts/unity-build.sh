@@ -12,6 +12,8 @@
 # the seat before exiting.
 #
 # Required env: UNITY_EMAIL, UNITY_PASSWORD   Optional: SOLOHERO_DEV_BUILD=1, SOLOHERO_VERSION_CODE=<int>
+#   SOLOHERO_STORE=onestore|googleplay  the store of the build (default onestore, see BuildAutomator)
+#   SOLOHERO_CI_STORES="onestore googleplay"  build an AAB for each of these instead, one after the other
 #   SOLOHERO_CI_TESTS=1     run the EditMode tests first (results in Builds/ci/editmode.xml; a failure fails the job)
 #   SOLOHERO_CI_REBUILD_UI=1 regenerate the Boot and Game scenes with GameUiBuilder.BuildBatch before the build
 #                            (ci/** branches: the workflow commits the regenerated scenes back to the branch)
@@ -99,10 +101,13 @@ if [[ "${SOLOHERO_CI_REBUILD_UI:-}" == "1" ]]; then
   fi
 fi
 
-echo "== building (BuildAutomator.Build)"
-build_rc=0
-run_unity -quit -executeMethod BuildAutomator.Build || build_rc=$?
-if [[ "$build_rc" != "0" ]]; then
-  echo "::error::unity-editor exited with $build_rc"
-  exit "$build_rc"
-fi
+for store in ${SOLOHERO_CI_STORES:-${SOLOHERO_STORE:-onestore}}; do
+  echo "== building for $store (BuildAutomator.Build)"
+  export SOLOHERO_STORE="$store"
+  build_rc=0
+  run_unity -quit -executeMethod BuildAutomator.Build || build_rc=$?
+  if [[ "$build_rc" != "0" ]]; then
+    echo "::error::$store build: unity-editor exited with $build_rc"
+    exit "$build_rc"
+  fi
+done

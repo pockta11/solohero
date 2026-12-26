@@ -89,6 +89,12 @@ namespace SoloHero.Core.Economy
 
         public bool Busy => _busy;
 
+        /// <summary>
+        /// D-189: false in a build that sells nothing for money. The shop then has no paid rows at all, where a store that
+        /// is only not ready (<see cref="StoreReady"/>) shows them as closed.
+        /// </summary>
+        public bool HasStore => !(_gateway is NoPurchaseGateway);
+
         /// <summary>The store answered, purchases can be recorded (signed in to the server) and a grant would be kept.</summary>
         public bool StoreReady => _gateway.IsReady && _ledger.Online && SavesKept;
 

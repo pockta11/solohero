@@ -1,4 +1,4 @@
-#if UNITY_ANDROID
+#if UNITY_ANDROID && !SOLOHERO_GOOGLE_PLAY
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -15,7 +15,8 @@ namespace SoloHero.Game.Infrastructure
     /// <summary>
     /// D-187: the shop on ONE store (in-app purchase SDK V21). The decisions are in <see cref="StoreSession"/>; this
     /// component gives it frames and app focus, on the Boot object for as long as the game runs. Release builds only -
-    /// development, editor and QA builds use <see cref="FakePurchaseGateway"/>.
+    /// development, editor and QA builds use <see cref="FakePurchaseGateway"/>, and the Google Play build has neither
+    /// this file nor the plugin (D-189).
     /// </summary>
     public sealed class OneStorePurchaseGateway : MonoBehaviour, IPurchaseGateway
     {

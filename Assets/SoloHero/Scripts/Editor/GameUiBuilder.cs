@@ -3940,7 +3940,7 @@ namespace SoloHero.Editor
             float dailyTop = noticeTop + noticeHeight + 8f + sectionHeight + 6f;
             RectTransform box = PopupWindow(holder, new Vector2(1000f, dailyTop + count * rowStep + 30f), "shop.title", presenter.Close, out RectTransform popup);
 
-            Text iapSection = InkText(TopBand("SectionIap", box, 90f, sectionHeight, 44f, 44f), 28, TextAnchor.MiddleLeft, UiPalette.InkGold);
+            Text iapSection = InkText(TopBand(ShopPresenter.StoreSectionName, box, 90f, sectionHeight, 44f, 44f), 28, TextAnchor.MiddleLeft, UiPalette.InkGold);
             iapSection.horizontalOverflow = HorizontalWrapMode.Overflow;
             Localize(iapSection, "shop.section_iap");
             string[] iapIcons = { "crown", "gem", "gem", "gem", "coin" };
@@ -3958,14 +3958,14 @@ namespace SoloHero.Editor
             }
 
             // D-183: what a buyer must be told before paying (withdrawal of the purchase, minors, refunds, the rates).
-            Text notice = InkText(TopBand("IapNotice", box, noticeTop, noticeHeight, 50f, 50f), 18, TextAnchor.UpperLeft, UiPalette.Ink);
+            Text notice = InkText(TopBand(ShopPresenter.StoreNoticeName, box, noticeTop, noticeHeight, 50f, 50f), 18, TextAnchor.UpperLeft, UiPalette.Ink);
             notice.horizontalOverflow = HorizontalWrapMode.Wrap;
             notice.verticalOverflow = VerticalWrapMode.Overflow;
             notice.lineSpacing = 0.95f;
             notice.raycastTarget = false;
             Localize(notice, "shop.iap_notice");
 
-            RectTransform dailyBand = TopBand("SectionDaily", box, dailyTop - sectionHeight - 6f, sectionHeight, 44f, 44f);
+            RectTransform dailyBand = TopBand(ShopPresenter.DailySectionName, box, dailyTop - sectionHeight - 6f, sectionHeight, 44f, 44f);
             Text dailySection = InkText(Rect("Label", dailyBand, 0f, 0f, 0.3f, 1f), 28, TextAnchor.MiddleLeft, UiPalette.InkGold);
             dailySection.horizontalOverflow = HorizontalWrapMode.Overflow;
             Localize(dailySection, "shop.section_daily");

@@ -62,7 +62,10 @@ namespace SoloHero.Core.Economy
         void Buy(IapProduct product, Action<PurchaseOutcome> onDone);
     }
 
-    /// <summary>A store that is never ready: builds for a platform without one.</summary>
+    /// <summary>
+    /// No store: builds for a platform without one, and the Google Play build, which sells nothing (D-189). The shop
+    /// leaves its paid rows out (<see cref="PurchaseService.HasStore"/>).
+    /// </summary>
     public sealed class NoPurchaseGateway : IPurchaseGateway
     {
         public bool IsReady => false;

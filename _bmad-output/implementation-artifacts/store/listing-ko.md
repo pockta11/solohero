@@ -1,6 +1,6 @@
 # 원스토어 등록 정보 (E9-14 · D-187, 2026-12-26 원스토어 기준으로 다시 씀)
 
-ONEconsole 화면 순서대로 적었다. `< >`로 표시한 칸은 개발자가 채운다. 글자 수와 규격은 2026-12-26에 확인한 원스토어 개발자 문서 기준이다. Google Play용 이전 문서는 git 기록(커밋 `6ef1334`)에 있다.
+ONEconsole 화면 순서대로 적었다. `< >`로 표시한 칸은 개발자가 채운다. 글자 수와 규격은 2026-12-26에 확인한 원스토어 개발자 문서 기준이다. Google Play에는 결제 상품이 없는 게임을 함께 낸다(D-189) — 그쪽 값과 순서는 [google-play/play-console.md](google-play/play-console.md).
 
 ## 1. 신규 상품 등록 · Android 기본정보
 
@@ -8,10 +8,10 @@ ONEconsole 화면 순서대로 적었다. `< >`로 표시한 칸은 개발자가
 |---|---|---|
 | 서비스 구분 | **정식 상품** | 나중에 바꿀 수 없다. 베타게임존 상품으로 등록하면 정식 출시 때 같은 패키지 이름을 다시 쓸 수 없다 |
 | OS | Android | |
-| 패키지 네임 | `com.SoloSoft.solohero` | 등록 뒤 변경 불가. 나중에 다른 스토어에도 내면 그쪽은 패키지 이름을 다르게 한다(원스토어 권장) |
-| Google Play 패키지 네임 | 비워 둠 | 선택 항목. Google Play에는 올리지 않는다 |
+| 패키지 네임 | `com.SoloSoft.solohero` | 등록 뒤 변경 불가. Google Play에도 **같은 이름**으로 올린다(D-189). 원스토어는 스토어마다 다르게 하라고 권하지만, 같아야 AdMob이 한 앱으로 심사한다 |
+| Google Play 패키지 네임 | `com.SoloSoft.solohero` | 선택 항목. Google Play에 공개한 뒤에 넣는다(검색 정확도가 오른다) |
 | Android Auto | 아니오 | |
-| 광고 SDK 적용 | **예** | 보상형 광고(AdMob). 8번의 광고 제한을 먼저 읽을 것 |
+| 광고 SDK 적용 | **예** | 보상형 광고(AdMob). 광고 제한과 푸는 방법은 8번 |
 
 ## 2. 공통정보 → 기본정보 · 연령등급 · 라이선스 관리
 
@@ -110,23 +110,26 @@ ONEconsole 화면 순서대로 적었다. `< >`로 표시한 칸은 개발자가
 
 ## 6. 바이너리 · 서명
 
-1. `Release AAB (ONE store upload)` 워크플로가 만든 AAB를 올린다. 바이너리 유형은 **AAB**(이 상품은 이후 APK로 바꿀 수 없다).
+1. `Release AAB (store upload)` 워크플로를 `store` = **onestore**로 실행해 만든 AAB를 올린다. 바이너리 유형은 **AAB**(이 상품은 이후 APK로 바꿀 수 없다).
 2. 서명키는 **"ONE store가 앱 서명키를 관리 보호"**를 고른다(신규 상품만 가능). 우리 키는 업로드 키가 되고, 이후 업데이트도 같은 업로드 키로 서명해야 올라간다.
 3. 등록되면 `서명 키 정보`에서 **서명 인증서의 SHA-256 지문**을 복사한다. Google Android 개발자 인증에 등록할 것은 업로드 키가 아니라 이 지문이다.
 4. `범용 APK 다운로드`로 받아 실제 기기에 설치해 본다.
 
 ## 7. Google 쪽에서 한 번 해 둘 것 (원스토어 앱도 해당)
 
-- **Android 개발자 인증**: Google에 패키지 이름과 위 3번의 지문을 등록한다. 등록하지 않은 앱은 2027년부터 Android 기기에서 설치가 제한된다(일부 국가는 더 이르다). 바이너리 상세의 `Android 개발자 인증`이 `확인됨`이면 끝.
-- **Play 프로텍트 사전 소명**: Google Play에 올라간 적 없는 패키지는 설치할 때 차단 안내가 뜰 수 있다. 출시 전에 https://support.google.com/googleplay/android-developer/answer/2992033 에서 소명한다.
+- **Android 개발자 인증**: 패키지 이름은 Play Console에서 앱을 만들 때 자동으로 등록되고(D-189), 위 3번의 지문을 거기에 **키로 추가**한다. 방법과 소유 증명을 요구할 때의 절차는 [play-console.md](google-play/play-console.md) 11번. 등록하지 않은 앱은 2027년부터 Android 기기에서 설치가 제한된다(일부 국가는 더 이르다). 바이너리 상세의 `Android 개발자 인증`이 `확인됨`이면 끝.
+- **Play 프로텍트 사전 소명**: Google Play에 올라간 적이 없거나, 올라갔어도 서명 키가 다른 앱은 설치할 때 차단 안내가 뜰 수 있다. 우리는 둘 다 해당한다. 출시 전에 https://support.google.com/googleplay/android-developer/answer/2992033 에서 소명한다.
 - Google Cloud에서 Firebase API 키를 앱 서명으로 제한해 두었다면 위 지문을 추가한다. 제한하지 않았으면 할 일이 없다(익명 로그인은 지문을 쓰지 않는다).
 
-## 8. 광고 — 출시 전에 결정할 것
+## 8. 광고 제한과 푸는 방법 (D-189)
 
-AdMob이 앱 스토어로 연결해 주는 목록에 **원스토어가 없다**(2026-12-26 확인: Google Play·App Store 밖에서는 Amazon, OPPO, Samsung, VIVO, Xiaomi뿐 — https://support.google.com/admob/answer/10037806). 스토어에 연결하지 못한 앱은 앱 심사를 받지 못해 광고 노출이 제한된다. 고를 수 있는 길은 두 가지다.
+AdMob이 앱 스토어로 연결해 주는 목록에 **원스토어가 없다**(2026-12-26 확인: Google Play·App Store 밖에서는 Amazon, OPPO, Samsung, VIVO, Xiaomi뿐 — https://support.google.com/admob/answer/10037806). 스토어에 연결하지 못한 앱은 앱 심사를 받지 못해 광고 노출이 제한된다.
 
-1. **그대로 출시** — 광고가 거의 안 나올 수 있다. 게임은 광고 없이도 끝까지 진행되고(무광고 곡선이 기준) 광고 버튼은 "지금은 광고를 불러올 수 없습니다"를 띄운다.
-2. **원스토어 앱을 받아 주는 광고 네트워크로 교체** — 보상형 광고 코드는 `Game/Infrastructure`의 광고 어댑터 한 곳에 모여 있다. 계약과 SDK 선택은 개발자가 한다.
+그래서 결제 상품을 뺀 같은 게임을 **Google Play에도 올려 AdMob에 연결한다**(사용자 결정). 제한은 앱 단위라 승인되면 원스토어 설치본도 함께 풀릴 것으로 본다. Google 문서가 직접 말하지는 않으므로 승인 뒤 확인한다.
+
+- 할 일: [google-play/play-console.md](google-play/play-console.md)
+- **원스토어 출시는 기다리지 않아도 된다.** 그동안 광고가 거의 안 나올 수 있지만 게임은 광고 없이도 끝까지 진행되고(무광고 곡선이 기준), 광고 버튼은 "지금은 광고를 불러올 수 없습니다"를 띄운다.
+- 다른 스토어나 광고 네트워크를 고르지 않은 이유: [광고 네트워크 비교](../../planning-artifacts/research/ad-networks-onestore-2026-12-26.md)
 
 ## 9. 검증 요청
 
@@ -140,7 +143,7 @@ AdMob이 앱 스토어로 연결해 주는 목록에 **원스토어가 없다**(
 ## 10. 출시 전 확인
 
 - [ ] ONEconsole 가입, 본인 확인, 정산정보 승인
-- [ ] 개인정보처리방침(`privacy-policy.html`)과 확률 공개 페이지(`probability-ko.html`)를 공개 URL에 올리고 위의 `<…URL>` 칸 채우기
+- [ ] 웹사이트 올리기: `pwsh tools/release/MakeSite.ps1`이 이름·이메일·시행일을 채운 방침과 확률 공개 페이지를 모으고 올리는 명령을 보여 준다(Firebase Hosting, 두 스토어 공통). 올린 주소로 위의 `<…URL>` 칸 채우기
 - [ ] 수집정보 — `data-safety.md` 답변대로 입력
 - [ ] 연령등급 — `content-rating.md` 답변대로 IARC 설문
 - [ ] 라이선스 키 넣고 커밋, 업로드 키 만들기(`pwsh tools/release/NewUploadKey.ps1`), GitHub 시크릿 5개
@@ -149,4 +152,4 @@ AdMob이 앱 스토어로 연결해 주는 목록에 **원스토어가 없다**(
 - [ ] 인앱 상품 5종 등록 → 테스트 ID → Sandbox 구매(성공·실패·취소, 앱을 껐다 켜도 한 번만 지급)
 - [x] 개인정보 수집 동의 화면 — 원스토어 검증 가이드가 요구하는 고지와 명시적 동의(D-188). 실기기에서 한 번 눈으로 확인
 - [ ] 방침 공개 주소를 게임에 넣고 커밋: `pwsh tools/release/SetPrivacyPolicyUrl.ps1 -Url <https 주소>` (없으면 릴리스 빌드가 실패한다. 게시한 페이지에 `<개발자 이름>` 같은 빈칸이 남아 있으면 알려 준다)
-- [ ] 광고 방침 결정(8번)
+- [ ] Google Play 등록과 AdMob 연결(8번)

@@ -12,7 +12,8 @@
     "precompiledReferences": [],
     "autoReferenced": false,
     "defineConstraints": [
-        "UNITY_ANDROID"
+        "UNITY_ANDROID",
+        "!SOLOHERO_GOOGLE_PLAY"
     ],
     "versionDefines": [],
     "noEngineReferences": false

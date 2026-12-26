@@ -86,7 +86,7 @@ GDD가 아키텍처로 이월한 4건은 모두 닫혔다.
 
 | 항목 | 값 | 출처 |
 |---|---|---|
-| **플랫폼** | Android 단독 (원스토어, AAB — D-187). iOS는 v1.0 Out of Scope | GDD Platform-Specific, D-024, D-187 |
+| **플랫폼** | Android 단독 (AAB): 원스토어(D-187) + 결제를 뺀 Google Play(D-189). iOS는 v1.0 Out of Scope | GDD Platform-Specific, D-024, D-187, D-189 |
 | **최소 지원** | Android 7.0 (API 24) — As-Is 프로젝트 설정과 일치 | GDD Q-6, As-Is 표 |
 | **화면** | Portrait 고정 1080×1920. 픽셀 퍼펙트 기준 270×480 정수 4배, PPU 32 | GDD Art Style, D-031 |
 | **장르** | Idle/Incremental 주축 + RPG 병합 | D-002 |
@@ -1303,6 +1303,7 @@ public PullResult Pull()
 | ~~O5~~ | Higgsfield 생성물 상업 사용권 확인 — **해당 없음.** 배포물은 자체 생성 아트 + CC0 오디오 + OFL 글꼴뿐(`Art/ASSET_LICENSES.md`, D-138) | E8-01 |
 | O6 | 2026-10-08 추가 구조 (D-133~D-138): `TrustedClock`·`ServerTimeSync`·`MonotonicTime`(시간), `GameDatabase`(DB 접근 단일 진입점, 개발 빌드 QA 에뮬레이터), `AccountService`·`AppRestart`(계정 도구), `AdConsent`(UMP), `ExceptionReporter`(예외 → 분석). 규칙은 `project-context.md` | 반영 완료 |
 | O7 | 2026-12-26 개인정보 동의 (D-188): Core `Privacy/` — `ConsentService`(기기에 남는 동의, `Changed`), `ConsentForm`(체크 칸 규칙), `ConsentGate`(부팅 첫 단계), `ConsentTerms`(화면과 방침이 같이 쓰는 문구 키). Game `ConsentScreen`(부팅 씬, 설정·광고 버튼에서도 다시 염), `ConsentStore`. `AnalyticsService`·`AdService`는 `ConsentService.Changed`를 따라 켜지고 꺼진다 | 반영 완료 |
+| O8 | 2026-12-26 스토어별 빌드 (D-189): Editor `StoreBuild`(대상 스토어, 정의 `SOLOHERO_GOOGLE_PLAY`, 생성된 Gradle 프로젝트에서 원스토어 SDK 제거)와 `BuildAutomator`의 스토어별 검사. 게임 코드는 `PurchaseGateways`에서만 갈라지고(`NoPurchaseGateway`), 화면은 `PurchaseService.HasStore`만 본다. 스토어가 늘어도 이 네 곳만 고친다 | 반영 완료 |
 
 ### Validation Date
 

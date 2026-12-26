@@ -1,5 +1,6 @@
 {
   "database": { "rules": "database.rules.json" },
+  "hosting": { "public": "site" },
   "emulators": {
     "database": { "host": "0.0.0.0", "port": 9000 },
     "ui": { "enabled": false },

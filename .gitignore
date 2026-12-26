@@ -61,3 +61,10 @@ __pycache__/
 
 # tools/firebase rules test dependencies
 node_modules/
+
+# tools/release/MakeSite.ps1: the public website with the developer's name and address filled in, and Firebase's cache
+tools/firebase/site/
+tools/firebase/.firebase/
+
+# Firebase emulator logs (they carry local paths)
+tools/firebase/*-debug.log

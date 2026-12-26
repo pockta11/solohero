@@ -14,10 +14,16 @@ namespace SoloHero.Game.UI.Panels
     /// D-128 daily shop popup (right menu): D-181 store rows on top (the VIP pack, three gem bundles, the gold bundle,
     /// each with the store's price), then the tickets owned and one row per ShopItem - the free gear bundle, the day's
     /// discounted bundles and the gold package - with its gem price. A red dot on the menu while the free bundle waits.
+    /// D-189: a build that sells nothing has only the daily rows.
     /// </summary>
     public sealed class ShopPresenter : MonoBehaviour
     {
         private const float PollSeconds = 1f;
+
+        /// <summary>The window's parts GameUiBuilder names, which go or move up when there is nothing to sell (D-189).</summary>
+        public const string StoreSectionName = "SectionIap";
+        public const string StoreNoticeName = "IapNotice";
+        public const string DailySectionName = "SectionDaily";
 
         private static readonly string[] NameKeys =
             { "shop.item.free_gear", "shop.item.deal_gear", "shop.item.deal_skill", "shop.item.deal_pet", "shop.item.gold" };
@@ -47,6 +53,7 @@ namespace SoloHero.Game.UI.Panels
         private PurchaseService _purchases;
         private SaveDataV2 _save;
         private float _poll;
+        private bool _storeRemoved;
 
         public bool IsOpen => _popup != null && _popup.activeSelf;
 
@@ -64,6 +71,7 @@ namespace SoloHero.Game.UI.Panels
             {
                 _purchases.Purchased += OnPurchased;
                 _purchases.PurchaseEnded += OnPurchaseEnded;
+                if (!_purchases.HasStore) RemoveStoreSection();
             }
         }
 
@@ -72,6 +80,40 @@ namespace SoloHero.Game.UI.Panels
             if (_purchases == null) return;
             _purchases.Purchased -= OnPurchased;
             _purchases.PurchaseEnded -= OnPurchaseEnded;
+        }
+
+        /// <summary>
+        /// D-189: takes the paid rows, their label and the purchase notice away for good; the daily rows move up into their
+        /// place and the window gets shorter by as much.
+        /// </summary>
+        private void RemoveStoreSection()
+        {
+            if (_storeRemoved) return;
+            _storeRemoved = true;
+            RectTransform window = null;
+            foreach (TapGuardButton button in _iapButtons)
+            {
+                if (button == null) continue;
+                Transform row = button.transform.parent;
+                window = (RectTransform)row.parent;
+                row.gameObject.SetActive(false);
+            }
+
+            if (window == null) return;
+            var section = (RectTransform)window.Find(StoreSectionName);
+            var daily = (RectTransform)window.Find(DailySectionName);
+            Transform notice = window.Find(StoreNoticeName);
+            if (notice != null) notice.gameObject.SetActive(false);
+            if (section == null || daily == null) return;
+            section.gameObject.SetActive(false);
+            var up = new Vector2(0f, section.anchoredPosition.y - daily.anchoredPosition.y);
+            daily.anchoredPosition += up;
+            foreach (TapGuardButton button in _buttons)
+            {
+                if (button != null) ((RectTransform)button.transform.parent).anchoredPosition += up;
+            }
+
+            window.sizeDelta -= up;
         }
 
         public void Open()

@@ -103,4 +103,4 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $sha = [System.Security.Cryptography.SHA256]::HashData($bytes)
 Write-Host "RSA $bits 비트 라이선스 키를 $file 에 넣었습니다."
 Write-Host ('키의 SHA-256: ' + (($sha | ForEach-Object { $_.ToString('x2') }) -join ''))
-Write-Host "이 파일을 커밋한 뒤 GitHub Actions에서 'Release AAB (ONE store upload)' 워크플로를 실행하세요."
+Write-Host "이 파일을 커밋한 뒤 GitHub Actions에서 'Release AAB (store upload)' 워크플로를 store = onestore 로 실행하세요."

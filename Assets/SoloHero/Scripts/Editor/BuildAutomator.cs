@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using SoloHero.Editor;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -10,17 +11,18 @@ using UnityEngine;
 /// <summary>
 /// Single build entry point shared by the editor menu and CI (.github/scripts/unity-build.sh).
 /// Invoked with: -executeMethod BuildAutomator.Build
-/// Output is always Builds/game.aab.
+/// Output: Builds/game.aab, or Builds/game-googleplay.aab for Google Play.
 ///
 /// Environment variables (all optional):
+///   SOLOHERO_STORE=onestore|googleplay -> the store this build is for (D-189, StoreBuild). Default onestore.
 ///   SOLOHERO_DEV_BUILD=1          -> BuildOptions.Development (defines DEVELOPMENT_BUILD)
 ///   SOLOHERO_VERSION_CODE=<int>   -> Android versionCode for this build (CI passes github.run_number; every store
 ///                                    upload needs a higher code). Without it the ProjectSettings value is used.
 ///   SOLOHERO_VERSION_NAME=<x.y.z> -> versionName for this build (the Release workflow input).
-///   SOLOHERO_RELEASE=1            -> a ONE store upload: fails unless it is signed with an upload key, carries
-///                                    Assets/google-services.json and the ONE store license key (OneStoreLicenseKey,
-///                                    tools/release/SetOneStoreLicenseKey.ps1), has the consent screen and the address
-///                                    of the privacy policy (D-188), and has ads, no development flag and no x86_64.
+///   SOLOHERO_RELEASE=1            -> a store upload: fails unless it is signed with an upload key, carries
+///                                    Assets/google-services.json, has the consent screen and the address of the privacy
+///                                    policy (D-188), and has ads, no development flag and no x86_64. For ONE store it
+///                                    also needs the license key (OneStoreLicenseKey, tools/release/SetOneStoreLicenseKey.ps1).
 ///   SOLOHERO_NO_ADS=1             -> QA build without the ad SDK (BuildConfig.adsEnabled = false for this build only)
 ///   SOLOHERO_X86_64=1             -> also build x86_64 for this build only (native emulator runs; not for release).
 ///                                    EDM4U then rewrites mainTemplate.gradle / AndroidResolverDependencies.xml - revert both.
@@ -31,11 +33,21 @@ using UnityEngine;
 /// </summary>
 public static class BuildAutomator
 {
-    private const string OutputPath = "Builds/game.aab";
+    private const string AnalyticsSwitch = "firebase_analytics_collection_enabled";
     private const string BuildConfigPath = "Assets/SoloHero/Data/Config/BuildConfig.asset";
 
     [MenuItem("Tools/Build/Android AAB")]
     public static void Build()
+    {
+        string name = Environment.GetEnvironmentVariable("SOLOHERO_STORE");
+        if (StoreBuild.TryParse(name, out StoreTarget store)) BuildFor(store);
+        else Fail("SOLOHERO_STORE must be onestore or googleplay: " + name);
+    }
+
+    [MenuItem("Tools/Build/Android AAB (Google Play)")]
+    public static void BuildGooglePlay() => BuildFor(StoreTarget.GooglePlay);
+
+    private static void BuildFor(StoreTarget store)
     {
         SpikeSceneSetup.EnsureBootScene();
 
@@ -49,10 +61,10 @@ public static class BuildAutomator
             return;
         }
 
-        string outputPath = OutputPath;
+        string outputPath = StoreBuild.OutputPath(store);
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
 
-        CheckReleaseRequirements();
+        CheckReleaseRequirements(store);
         EditorUserBuildSettings.buildAppBundle = true;
         int versionCodeBefore = PlayerSettings.Android.bundleVersionCode;
         string versionNameBefore = PlayerSettings.bundleVersion;
@@ -63,6 +75,7 @@ public static class BuildAutomator
         ApplyVersionNameFromEnvironment();
         bool keystoreApplied = ApplyKeystoreFromEnvironment();
         RepairLocalRepoPoms();
+        if (store == StoreTarget.OneStore) StoreBuild.DropGooglePlayProject();
         // Last before the build: everything after it is inside the try that puts the machine-wide prefs back.
         ToolchainPrefs toolchain = ApplyToolchainOverrides();
 
@@ -77,9 +90,10 @@ public static class BuildAutomator
             target = BuildTarget.Android,
             targetGroup = BuildTargetGroup.Android,
             options = options,
+            extraScriptingDefines = StoreBuild.ExtraDefines(store),
         };
 
-        Debug.Log($"[Build] start unity={Application.unityVersion} scenes={scenes.Length} out={outputPath} dev={(options & BuildOptions.Development) != 0} " +
+        Debug.Log($"[Build] start store={store} unity={Application.unityVersion} scenes={scenes.Length} out={outputPath} dev={(options & BuildOptions.Development) != 0} " +
                   $"targetSdk={PlayerSettings.Android.targetSdkVersion} minSdk={PlayerSettings.Android.minSdkVersion} " +
                   $"arch={PlayerSettings.Android.targetArchitectures} backend={PlayerSettings.GetScriptingBackend(BuildTargetGroup.Android)}");
 
@@ -104,10 +118,12 @@ public static class BuildAutomator
         BuildReport report;
         try
         {
+            StoreBuild.Target = store;
             report = BuildPipeline.BuildPlayer(playerOptions);
         }
         finally
         {
+            StoreBuild.Target = StoreTarget.OneStore;
             toolchain.Restore();
             if (x64) PlayerSettings.Android.targetArchitectures = architectures;
             // The env version and signing are for this build only; ProjectSettings keeps its own values (and never a
@@ -145,14 +161,15 @@ public static class BuildAutomator
         }
 
         VerifyNativeLibraries(outputPath);
-        VerifyStoreManifest(outputPath);
+        VerifyStoreManifest(outputPath, store);
+        if (store == StoreTarget.GooglePlay) VerifyNoOneStoreCode(outputPath);
     }
 
     /// <summary>
     /// Launch plan P0-2: a store upload needs the upload key (never debug signing) and the Firebase config (without it the
     /// app boots in local mode: no cloud save, no analytics), and must be a plain release with ads.
     /// </summary>
-    private static void CheckReleaseRequirements()
+    private static void CheckReleaseRequirements(StoreTarget store)
     {
         if (Environment.GetEnvironmentVariable("SOLOHERO_RELEASE") != "1") return;
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SOLOHERO_KEYSTORE_PATH")))
@@ -165,7 +182,8 @@ public static class BuildAutomator
                  || Environment.GetEnvironmentVariable("SOLOHERO_NO_ADS") == "1"
                  || Environment.GetEnvironmentVariable("SOLOHERO_X86_64") == "1")
             Fail("release build cannot be a development, no-ads or x86_64 build");
-        else if (!SoloHero.Core.Economy.StoreSignature.IsUsableKey(SoloHero.Game.Infrastructure.OneStoreLicenseKey.Get()))
+        else if (store == StoreTarget.OneStore
+                 && !SoloHero.Core.Economy.StoreSignature.IsUsableKey(SoloHero.Game.Infrastructure.OneStoreLicenseKey.Get()))
             // D-183: without it every receipt fails the signature check and the shop stays closed.
             Fail("release build needs the ONE store license key: pwsh tools/release/SetOneStoreLicenseKey.ps1 -Key <key from ONEconsole>");
         else if (!HasConsentScreen())
@@ -268,11 +286,17 @@ public static class BuildAutomator
     /// would tell every player that ONE store is not installed) and carry the SDK's payment screen. An upload must not
     /// carry the SDK's developer option, which points purchases at a test store, or Google's billing permission.
     /// D-188: the switch that keeps Firebase Analytics off until the player agrees has to have survived the merge too.
+    /// D-189: a Google Play build sells nothing, so nothing of either store's payment may be in it, uploaded or not.
     /// </summary>
-    private static void VerifyStoreManifest(string aabPath)
+    private static void VerifyStoreManifest(string aabPath, StoreTarget store)
     {
-        string[] required = { "com.onestore.ipc.iap.IapService.ACTION", "com.gaa.sdk.iap.ProxyActivity", "firebase_analytics_collection_enabled" };
-        string[] refused = { "onestore:dev_option", "com.android.vending.BILLING" };
+        bool googlePlay = store == StoreTarget.GooglePlay;
+        string[] required = googlePlay
+            ? new[] { AnalyticsSwitch }
+            : new[] { "com.onestore.ipc.iap.IapService.ACTION", "com.gaa.sdk.iap.ProxyActivity", AnalyticsSwitch };
+        string[] refused = googlePlay
+            ? new[] { "onestore", "com.gaa.", "com.android.vending.BILLING" }
+            : new[] { "onestore:dev_option", "com.android.vending.BILLING" };
         try
         {
             string manifest;
@@ -283,15 +307,15 @@ public static class BuildAutomator
             foreach (string text in required)
             {
                 if (manifest.Contains(text)) continue;
-                Fail("the merged manifest has no " + text + " (needed by ONE store purchases and the D-188 consent)");
+                Fail("the merged manifest has no " + text + (text == AnalyticsSwitch ? " (needed by the D-188 consent)" : " (needed by ONE store purchases)"));
                 return;
             }
 
-            bool release = Environment.GetEnvironmentVariable("SOLOHERO_RELEASE") == "1";
+            bool upload = Environment.GetEnvironmentVariable("SOLOHERO_RELEASE") == "1";
             foreach (string text in refused)
             {
-                if (!release || !manifest.Contains(text)) continue;
-                Fail("the merged manifest of an upload carries " + text);
+                if (!(googlePlay || upload) || !manifest.Contains(text)) continue;
+                Fail("the merged manifest of " + (googlePlay ? "a Google Play build" : "an upload") + " carries " + text);
                 return;
             }
 
@@ -300,6 +324,32 @@ public static class BuildAutomator
         catch (Exception e)
         {
             Fail("could not read the manifest of " + aabPath + ": " + e.Message);
+        }
+    }
+
+    /// <summary>D-189: a Google Play build sells nothing: none of the ONE store SDK's classes (com.gaa.*) may be in it.</summary>
+    private static void VerifyNoOneStoreCode(string aabPath)
+    {
+        const string sdk = "Lcom/gaa/";
+        try
+        {
+            using (ZipArchive zip = ZipFile.OpenRead(aabPath))
+            {
+                foreach (ZipArchiveEntry dex in zip.Entries.Where(e => e.FullName.EndsWith(".dex", StringComparison.Ordinal)))
+                {
+                    string code;
+                    using (var reader = new StreamReader(dex.Open(), System.Text.Encoding.ASCII)) code = reader.ReadToEnd();
+                    if (code.IndexOf(sdk, StringComparison.Ordinal) < 0) continue;
+                    Fail("a Google Play build carries ONE store's SDK: " + dex.FullName);
+                    return;
+                }
+            }
+
+            Debug.Log("[Build] no ONE store code");
+        }
+        catch (Exception e)
+        {
+            Fail("could not read the code in " + aabPath + ": " + e.Message);
         }
     }
 

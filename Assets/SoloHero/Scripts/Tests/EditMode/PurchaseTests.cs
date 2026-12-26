@@ -125,6 +125,36 @@ namespace SoloHero.Tests.EditMode
             Assert.IsNull(IapCatalog.FindByStoreId("nope"));
         }
 
+        /// <summary>
+        /// D-189: the Google Play build has no store, so the shop has no paid rows. What was bought in the ONE store version
+        /// comes along with the transfer code and stays.
+        /// </summary>
+        [Test]
+        public void NoStore_SellsNothing_AndKeepsWhatWasBoughtElsewhere()
+        {
+            var b = new BalanceValues();
+            var save = new SaveDataV2();
+            var clock = new FixedClock();
+            VipPerks.Extend(b, save, clock.UtcNowSeconds);
+            var service = new PurchaseService(b, save, clock, new NoPurchaseGateway());
+
+            Assert.IsFalse(service.HasStore);
+            Assert.IsFalse(service.StoreReady);
+            foreach (IapProductDef def in IapCatalog.All)
+                Assert.AreEqual(FailReason.StoreUnavailable, service.TryBuy(def.Product).Reason, def.Id);
+            Assert.AreEqual(0, save.iapCount);
+            Assert.IsTrue(service.VipActive);
+        }
+
+        /// <summary>D-189: a store that has not answered is still a store - its rows stay, shown as closed.</summary>
+        [Test]
+        public void StoreNotReady_StillHasAStore()
+        {
+            PurchaseService service = Make(new BalanceValues(), new SaveDataV2(), new FixedClock(), new ScriptedGateway { IsReady = false });
+            Assert.IsTrue(service.HasStore);
+            Assert.IsFalse(service.StoreReady);
+        }
+
         [Test]
         public void GemBundle_FirstPurchaseDoubles_ThenPlain_AndSaves()
         {

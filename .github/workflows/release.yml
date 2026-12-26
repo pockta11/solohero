@@ -1,9 +1,12 @@
-name: Release AAB (ONE store upload)
+name: Release AAB (store upload)
 
-# Launch plan P0-1..P0-3: the only path to an AAB for ONE store. Manual dispatch with the version name; the version
-# code is 1000 + this workflow's run number (monotonic, above every CI build code). The build fails unless it is
-# signed with the upload key and carries the Firebase config and the ONE store license key, which is committed
-# (tools/release/SetOneStoreLicenseKey.ps1) and not a secret (BuildAutomator SOLOHERO_RELEASE=1).
+# Launch plan P0-1..P0-3: the only path to an AAB for a store. Manual dispatch with the store and the version name; the
+# version code is 1000 + this workflow's run number (monotonic, above every CI build code). The build fails unless it is
+# signed with the upload key and carries the Firebase config (BuildAutomator SOLOHERO_RELEASE=1).
+#   onestore   - sells through ONE store. Also needs its license key, which is committed (tools/release/
+#                SetOneStoreLicenseKey.ps1) and not a secret.
+#   googleplay - the same game with nothing to buy (D-189).
+# Both take the same upload key: each store signs what players install with a key of its own.
 #
 # Secrets (Settings > Secrets and variables > Actions), created once by the developer:
 #   UNITY_EMAIL, UNITY_PASSWORD           - same as the CI build
@@ -13,6 +16,14 @@ name: Release AAB (ONE store upload)
 on:
   workflow_dispatch:
     inputs:
+      store:
+        description: "Store this AAB goes to"
+        type: choice
+        options:
+          - onestore
+          - googleplay
+        required: true
+        default: onestore
       version_name:
         description: "versionName, e.g. 1.0.0"
         required: true
@@ -93,6 +104,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/project" -w /project \
             -e UNITY_EMAIL -e UNITY_PASSWORD \
             -e SOLOHERO_RELEASE=1 \
+            -e SOLOHERO_STORE="${{ inputs.store }}" \
             -e SOLOHERO_CI_TESTS=1 \
             -e SOLOHERO_VERSION_NAME="${{ inputs.version_name }}" \
             -e SOLOHERO_VERSION_CODE="$((1000 + ${{ github.run_number }}))" \
@@ -106,16 +118,20 @@ jobs:
         run: sudo chown -R "$(id -u):$(id -g)" Library Builds 2>/dev/null || true
 
       - name: Verify signature
+        env:
+          STORE: ${{ inputs.store }}
         run: |
-          jarsigner -verify -certs Builds/game.aab > .release/verify.txt 2>&1 || { cat .release/verify.txt; exit 1; }
+          aab=Builds/game.aab
+          if [ "$STORE" = "googleplay" ]; then aab=Builds/game-googleplay.aab; fi
+          jarsigner -verify -certs "$aab" > .release/verify.txt 2>&1 || { cat .release/verify.txt; exit 1; }
           if grep -q "Android Debug" .release/verify.txt; then echo "::error::AAB is debug-signed"; exit 1; fi
           grep -m1 "jar verified" .release/verify.txt
-          mv Builds/game.aab "Builds/solohero-${{ inputs.version_name }}-$((1000 + ${{ github.run_number }})).aab"
+          mv "$aab" "Builds/solohero-$STORE-${{ inputs.version_name }}-$((1000 + ${{ github.run_number }})).aab"
 
       - name: Upload AAB
         uses: actions/upload-artifact@v7
         with:
-          name: android-release-aab
+          name: android-release-aab-${{ inputs.store }}
           path: Builds/solohero-*.aab
           if-no-files-found: error
           retention-days: 30

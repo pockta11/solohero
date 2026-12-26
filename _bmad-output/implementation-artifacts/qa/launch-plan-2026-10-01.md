@@ -9,9 +9,9 @@
 > |---|---|---|
 > | P0-1 서명 | Play App Signing | 바이너리 등록 때 "ONE store가 앱 서명키를 관리 보호". 업로드 키는 그대로 필요 |
 > | P0-10 신고 | 앱 콘텐츠·데이터 보안·타깃 연령 | 수집정보(`data-safety.md`), IARC 설문(`content-rating.md`), 확률형 아이템 종류(캡슐형), 권한설명 |
-> | P0-11 계정 요건 | 개인 계정 비공개 테스트 12명 × 14일 | 없음. 대신 판매회원·정산정보 승인, Sandbox 결제 1회 이상, 검증(영업일 최대 5일), Google Android 개발자 인증 등록 |
+> | P0-11 계정 요건 | 개인 계정 비공개 테스트 12명 × 14일 | 원스토어는 없음(D-189의 Google Play 등록에는 그대로 필요). 대신 판매회원·정산정보 승인, Sandbox 결제 1회 이상, 검증(영업일 최대 5일), Google Android 개발자 인증 등록 |
 > | P0-12 실기기 확인 | Play 사전 출시 보고서 | Firebase Test Lab + 실기기. 결제는 원스토어 앱이 깔린 기기에서만 확인된다 |
-> | 5단계 AdMob 스토어 연결 | 게시 후 연결 | AdMob이 원스토어를 연결해 주지 않음 → 광고 노출 제한. 결정 필요 |
+> | 5단계 AdMob 스토어 연결 | 게시 후 연결 | AdMob이 원스토어를 연결해 주지 않음 → 결제 없는 게임을 Google Play에도 올려 연결(D-189, [`../store/google-play/play-console.md`](../store/google-play/play-console.md)) |
 > | P1-1 진행 복구 | Play Games 로그인 | 기기 이전 코드(D-134)로 해결. Play Games는 쓰지 않는다 |
 > | P2 인앱 리뷰·인앱 업데이트 | Play 전용 API | 쓸 수 없음. 필요하면 원스토어의 업데이트 확인·리뷰 화면 연결로 |
 

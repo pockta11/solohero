@@ -11,7 +11,7 @@ status: draft
 
 **Author:** Tae-jun
 **Game Type:** Idle/Incremental (주축) + RPG (병합)
-**Target Platform(s):** Android — 원스토어(ONE store, D-187), AAB / Portrait 1080×1920
+**Target Platform(s):** Android — 원스토어(ONE store, D-187) + Google Play(결제 상품 없음, D-189), AAB / Portrait 1080×1920
 
 ---
 
@@ -985,7 +985,7 @@ DEF_total      = DEF_기본(20)                      × 1.16^upgradeDefLevel × 
 | | 광고 시청 | 5 × 1일 5회 |
 | | 무한의 탑 (D-130) | 층마다 3 + 0.1 × 층 |
 | | 업적·가이드 퀘스트·출석·일일 미션 | D-099·D-111·D-118 |
-| | IAP | **D-181** — VIP 30일·젬 꾸러미 3종·골드 꾸러미(원스토어 인앱결제, D-187). 영수증은 기기에서 서명 검증 + 결제 원장(D-183), 서버 검증은 v1.1 |
+| | IAP | **D-181** — VIP 30일·젬 꾸러미 3종·골드 꾸러미(원스토어 인앱결제, D-187. Google Play판에는 없음, D-189). 영수증은 기기에서 서명 검증 + 결제 원장(D-183), 서버 검증은 v1.1 |
 | **싱크** | 10연 가챠 | 200 |
 | | 상점 오늘의 특가 (D-128) | 장비 소환권 10장 150 · 스킬·펫 10장 180 (하루 1회씩) |
 | | 골드 즉시 획득 패키지 (상점으로 이동) | 50젬 = 현재 파밍 스테이지 골드 × 100 |
@@ -1190,7 +1190,7 @@ DEF_total      = DEF_기본(20)                      × 1.16^upgradeDefLevel × 
 
 | 항목 | 값 |
 |---|---|
-| 플랫폼 | Android 단독 (원스토어, AAB — D-187). **iOS는 v1.0 Out of Scope** |
+| 플랫폼 | Android 단독 (AAB): 원스토어(D-187) + Google Play(D-189 — 같은 게임에서 결제만 뺀 것. AdMob이 원스토어 앱을 심사하지 않아 광고 제한을 풀려면 필요하다). **iOS는 v1.0 Out of Scope** |
 | 최소 지원 | Android 7.0 (API 24) `[확인 필요]` |
 | 화면 방향 | Portrait 고정. 회전 잠금 |
 | 기준 해상도 | 1080×1920. 다른 종횡비는 세로 기준 스케일 + SafeArea 보정 |
@@ -1199,7 +1199,7 @@ DEF_total      = DEF_기본(20)                      × 1.16^upgradeDefLevel × 
 | 백엔드 | Firebase Realtime Database / 익명 인증 / Analytics |
 | 광고 | Google AdMob 보상형 (Unity 11.5.0 / Android 25.4.0) + UMP 동의 (D-135). 이용자가 광고에 동의한 뒤에만 켠다 (D-188) |
 | 빌드 환경 제약 | JDK 11 고정 (JDK 21은 Firebase 호환 문제), Gradle Java 11 |
-| 빌드 산출물 | `Builds/game.aab`. GitHub Actions: 확인용 빌드(push) + 원스토어 업로드용 서명 빌드(`Release AAB` 워크플로, D-138·D-187). Jenkins는 휴면 |
+| 빌드 산출물 | 원스토어 `Builds/game.aab`, Google Play `Builds/game-googleplay.aab`(D-189). GitHub Actions: 확인용 빌드(push) + 스토어 업로드용 서명 빌드(`Release AAB` 워크플로, 스토어를 골라 실행, D-138·D-187·D-189). Jenkins는 휴면 |
 | 오프라인 플레이 | 네트워크 없이도 전투·성장·저장(로컬)이 가능해야 한다. 광고만 불가 |
 
 **저장 신뢰성 요구**
@@ -1428,7 +1428,7 @@ MVP+ 항목은 `epics.md`에서 우선순위 **S(Should)** 로 표기된 10개 �
 | 빌드 환경 | JDK 11 고정 | JDK 21은 Firebase 호환 문제 | 환경 문서화, CI에서 버전 고정 |
 | 백엔드 | Firebase RTDB / 익명 인증 / Analytics | 네트워크 실패 시 진입 차단 | 로컬 백업으로 시작 가능하게 설계 |
 | 광고 | Google AdMob 보상형 | 광고 재고 없음·로드 실패 | 모든 광고 경로에 일반 대안 유지. 광고 없이 완주 가능 |
-| 광고 계정 | 실제 광고 유닛 ID | 계정 승인 전 노출 제한, EEA는 동의 메시지 필요 | 실제 보상형 유닛 ID 적용 완료(E6-14, 개발 빌드는 테스트 ID). AdMob 승인·GDPR 메시지 게시는 출시 체크리스트 |
+| 광고 계정 | 실제 광고 유닛 ID | 계정 승인 전 노출 제한, EEA는 동의 메시지 필요 | 실제 보상형 유닛 ID 적용 완료(E6-14, 개발 빌드는 테스트 ID). AdMob 승인·GDPR 메시지 게시는 출시 체크리스트. AdMob 심사는 Google Play에 공개한 앱을 연결해 받는다(D-189) |
 | 에셋 | 무료 픽셀아트·폰트·오디오 라이선스 | 상업적 사용 조건 위반 | 라이선스 관리표 작성, 출시 전 일괄 확인 `[확인 필요]` |
 | 스토어 | 원스토어 검증 가이드 (확률형 아이템 종류·확률 공시, 개인정보 수집 고지·동의, 개인정보처리방침) | 심사 반려 | 확률 공시표를 게임 내에 두고, 출시 전 정책 체크리스트 수행 `[확인 필요]` |
 | CI | GitHub Actions (unityci 이미지 + Licensing Client로 Personal 시트) | 시트 누수·인증 실패 | 실행마다 시트 반환(trap), 동시 실행 직렬화. Jenkins 휴면 |
